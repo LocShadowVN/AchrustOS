@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Initializes the AchrustOS Live KDE Plasma 6 session before SDDM starts.
+set -euo pipefail
+
+LIVE_USER="achrust"
+LIVE_HOME="/home/${LIVE_USER}"
+
+# Ensure live user exists even if sysusers ran late
+if ! id "${LIVE_USER}" >/dev/null 2>&1; then
+  useradd -m -G wheel,video,audio,storage,network -s /bin/bash "${LIVE_USER}"
+fi
+
+# Set default live password (`achrust`) for SDDM unlock / tty fallback
+echo "${LIVE_USER}:achrust" | chpasswd
+
+# Populate Obsidian KDE Plasma 6 configs & desktop launchers from /etc/skel
+mkdir -p "${LIVE_HOME}"
+if [[ ! -f "${LIVE_HOME}/.achrust-live-initialized" ]]; then
+  cp -a /etc/skel/. "${LIVE_HOME}/"
+  touch "${LIVE_HOME}/.achrust-live-initialized"
+fi
+
+if [[ -d "${LIVE_HOME}/Desktop" ]]; then
+  chmod +x "${LIVE_HOME}/Desktop/"*.desktop 2>/dev/null || true
+fi
+
+chown -R "${LIVE_USER}:${LIVE_USER}" "${LIVE_HOME}"
+chmod 750 "${LIVE_HOME}"
+
+# Emit boot-readiness telemetry marker to serial console for QEMU smoke tests
+if [[ -w /dev/ttyS0 ]]; then
+  echo "[ACHRUST-LIVE-READY] KDE Plasma 6 Obsidian + Hybrid Rust Live Session Initialized" > /dev/ttyS0 || true
+fi
+echo "[ACHRUST-LIVE-READY] KDE Plasma 6 Obsidian + Hybrid Rust Live Session Initialized"

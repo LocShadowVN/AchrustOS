@@ -8,7 +8,9 @@ cd "${ROOT_DIR}"
 echo "[1/4] Checking shell scripts, PKGBUILDs, and GPL-3.0 license..."
 test -f LICENSE && grep -q "GNU GENERAL PUBLIC LICENSE" LICENSE
 bash -n scripts/build-iso.sh scripts/test-qemu.sh scripts/smoke-test-qemu.sh scripts/check-all.sh
-bash -n iso/profiledef.sh iso/airootfs/usr/local/bin/achrust-rust-userland-check
+bash -n iso/profiledef.sh iso/airootfs/usr/local/bin/achrust-rust-userland-check iso/airootfs/usr/local/bin/achrust-live-init
+test -L iso/airootfs/etc/systemd/system/display-manager.service
+test -L iso/airootfs/etc/systemd/system/default.target
 bash -n kernel/linux-achrust/PKGBUILD packaging/achrust-core-tools/PKGBUILD packaging/achrust-kde-theme/PKGBUILD
 
 echo "[2/4] Validating KDE Plasma 6 theme JSON, SVG, and SDDM QML assets..."

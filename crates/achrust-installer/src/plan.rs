@@ -186,12 +186,16 @@ impl InstallPlan {
             "zram-generator",
             // KDE Plasma 6 desktop
             "plasma-desktop",
+            "plasma-workspace",
             "plasma-nm",
             "plasma-pa",
             "plasma-systemmonitor",
+            "polkit-kde-agent",
             "kscreen",
+            "kio-extras",
             "sddm",
             "sddm-kcm",
+            "qt6-svg",
             "breeze",
             "dolphin",
             "konsole",
@@ -203,7 +207,8 @@ impl InstallPlan {
             "plymouth",
             "inter-font",
             "ttf-jetbrains-mono-nerd",
-            // Pragmatic Full-Rust Userland
+            // Pragmatic Full-Rust Userland (+ sudo compatibility)
+            "sudo",
             "sudo-rs",
             "ntpd-rs",
             "alacritty",
@@ -220,6 +225,12 @@ impl InstallPlan {
 
         if cfg.enable_rust_kernel {
             packages.push("linux-achrust-headers".into());
+        }
+        if local_repo_has_package(Path::new("/opt/achrust-repo"), "achrust-core-tools-") {
+            packages.push("achrust-core-tools".into());
+        }
+        if local_repo_has_package(Path::new("/opt/achrust-repo"), "achrust-kde-theme-") {
+            packages.push("achrust-kde-theme".into());
         }
         if cfg.enable_scx {
             packages.push("scx-scheds".into());
@@ -903,6 +914,17 @@ fn write_staged_file(path: &Path, content: &str, mode: u32) -> Result<()> {
     fs::write(path, content)?;
     fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
     Ok(())
+}
+
+pub fn local_repo_has_package(repo_dir: &Path, pkg_prefix: &str) -> bool {
+    let Ok(entries) = fs::read_dir(repo_dir) else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name();
+        let s = name.to_string_lossy();
+        s.starts_with(pkg_prefix) && s.contains(".pkg.tar.")
+    })
 }
 
 pub fn partition_paths(disk: &str) -> (String, String) {

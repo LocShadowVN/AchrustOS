@@ -1,0 +1,2 @@
+# Live ISO passwordless privilege escalation for installer & system tools
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL

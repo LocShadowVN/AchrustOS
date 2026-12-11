@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   build-packages-and-iso:
-    name: Build Arch Packages, Live ISO & QEMU Smoke Test
+    name: Build Arch Packages, Live KDE ISO & QEMU Smoke Test
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -36,7 +36,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h
 
-      - name: Build AchrustOS Rust release binaries, KDE theme package & Arch ISO inside Arch container
+      - name: Build AchrustOS Rust release binaries, local repo & Live KDE ISO inside Arch container
         env:
           BUILD_KERNEL: ${{ inputs.build_kernel || startsWith(github.ref, 'refs/tags/v') }}
         run: |
@@ -46,9 +46,14 @@ jobs:
             -v "${PWD}:/workspace" \
             archlinux:latest \
             bash -euo pipefail -c '
+              # Pin fast geo-routed global Arch mirror at top of mirrorlist
+              printf "Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch\n" | cat - /etc/pacman.d/mirrorlist > /tmp/mirrorlist.new
+              mv /tmp/mirrorlist.new /etc/pacman.d/mirrorlist
+
               pacman-key --init
+              pacman-key --populate archlinux
               pacman -Syu --noconfirm archiso base-devel rust cargo git pkgconf \
-                libxkbcommon wayland libglvnd fontconfig freetype2
+                libxkbcommon wayland libglvnd libxcb mesa fontconfig freetype2
 
               # Build non-root builder user for makepkg
               useradd -m builder
@@ -57,10 +62,10 @@ jobs:
               echo "==> Building achrust-core-tools release binaries..."
               su - builder -c "cd /workspace && cargo build --workspace --release --locked"
 
-              echo "==> Staging AchrustOS binaries into iso/airootfs/usr/local/bin..."
-              install -d /workspace/iso/airootfs/usr/local/bin
+              echo "==> Staging AchrustOS binaries into iso/airootfs/usr/bin..."
+              install -d /workspace/iso/airootfs/usr/bin
               for bin in achrust-installer achrust-updater achrust-hwd achrust-control scx-achrust achrust-ebpf-guard achrust-ublk; do
-                install -Dm755 "/workspace/target/release/${bin}" "/workspace/iso/airootfs/usr/local/bin/${bin}"
+                install -Dm755 "/workspace/target/release/${bin}" "/workspace/iso/airootfs/usr/bin/${bin}"
               done
 
               echo "==> Building Arch packages (achrust-core-tools & achrust-kde-theme)..."
@@ -73,7 +78,14 @@ jobs:
                 su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
               fi
 
-              echo "==> Building bootable AchrustOS ISO via mkarchiso..."
+              echo "==> Embedding [achrust-local] pacman repo into Live ISO (/opt/achrust-repo)..."
+              rm -rf /workspace/iso/airootfs/opt/achrust-repo
+              install -d /workspace/iso/airootfs/opt/achrust-repo
+              cp -f /workspace/pkg-out/*.pkg.tar.* /workspace/iso/airootfs/opt/achrust-repo/
+              repo-add /workspace/iso/airootfs/opt/achrust-repo/achrust-local.db.tar.gz \
+                /workspace/iso/airootfs/opt/achrust-repo/*.pkg.tar.*
+
+              echo "==> Building bootable AchrustOS Live KDE Plasma 6 ISO via mkarchiso..."
               rm -rf /workspace/work
               mkarchiso -v -w /workspace/work -o /workspace/out /workspace/iso
               cd /workspace/out

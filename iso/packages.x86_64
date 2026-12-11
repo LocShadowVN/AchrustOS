@@ -3,6 +3,8 @@
 
 # Core Base & Live Boot
 base
+archlinux-keyring
+arch-install-scripts
 linux
 linux-firmware
 amd-ucode
@@ -20,6 +22,8 @@ btrfs-progs
 cryptsetup
 zram-generator
 pacman-contrib
+sudo
+polkit
 networkmanager
 iwd
 pipewire
@@ -29,14 +33,18 @@ wireplumber
 
 # KDE Plasma 6 Desktop & Visual Polish
 plasma-desktop
+plasma-workspace
 plasma-nm
 plasma-pa
 plasma-systemmonitor
 plasma-disks
+polkit-kde-agent
 kscreen
+kio-extras
 kwallet-pam
 sddm
 sddm-kcm
+qt6-svg
 breeze
 breeze-gtk
 kvantum

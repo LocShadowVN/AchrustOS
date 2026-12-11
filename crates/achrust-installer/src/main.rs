@@ -145,6 +145,12 @@ fn run_gui(hw: HardwareProfile, cli: Cli) -> Result<()> {
     ui.set_enable_luks(cli.luks);
     ui.set_luks_passphrase(cli.luks_passphrase.into());
     ui.set_dry_run_mode(cli.dry_run);
+    // On a live ISO built without custom linux-achrust in /opt/achrust-repo, default to standard `linux`
+    // so live pacstrap succeeds immediately; keep `true` when linux-achrust is bundled or on dev hosts.
+    let local_repo = std::path::Path::new("/opt/achrust-repo");
+    if local_repo.exists() && !plan::local_repo_has_package(local_repo, "linux-achrust-") {
+        ui.set_enable_rust_kernel(false);
+    }
 
     let ui_weak = ui.as_weak();
     let hw_for_plan = hw.clone();
