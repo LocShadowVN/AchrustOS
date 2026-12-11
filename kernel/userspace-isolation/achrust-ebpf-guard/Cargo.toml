@@ -6,7 +6,6 @@ license.workspace = true
 description = "AchrustOS pure-Rust eBPF LSM policy compiler, ELF verifier & isolation controller (Aya companion)"
 
 [dependencies]
-achrust-core.workspace = true
 achrust-ebpf-common = { path = "../achrust-ebpf-common" }
 anyhow.workspace = true
 clap.workspace = true

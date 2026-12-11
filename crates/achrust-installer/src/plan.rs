@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Installation plan generator, validator, config stager, and live streaming executor for AchrustOS.
+//!
+//! Supports full-disk wipe OR non-destructive Manual Dual-Boot (preserving existing
+//! Windows/Linux EFI partitions), LUKS2 argon2id encryption, Btrfs subvolumes,
+//! NVIDIA Wayland KMS / Hybrid PRIME auto-tuning, and UEFI Secure Boot via `sbctl`.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use achrust_core::btrfs::{self, generate_fstab, generate_limine_config};
+use achrust_core::btrfs::{self, generate_fstab, generate_limine_config_with_options};
 use achrust_core::exec::{CommandRunner, CommandSpec, StreamLine};
 use achrust_core::hardware::HardwareProfile;
 use achrust_core::sysctl::{
@@ -18,12 +22,19 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstallConfig {
     pub disk: String,
+    /// When true, preserves existing partition table & EFI partition (Dual-Boot safe).
+    pub manual_dual_boot: bool,
+    /// Existing EFI partition (used only when `manual_dual_boot == true`, e.g. `/dev/nvme0n1p1`).
+    pub efi_partition: String,
+    /// Target Linux root partition (used only when `manual_dual_boot == true`, e.g. `/dev/nvme0n1p5`).
+    pub root_partition: String,
     pub hostname: String,
     pub username: String,
     pub password: String,
     pub timezone: String,
     pub enable_luks: bool,
     pub luks_passphrase: String,
+    pub enable_secure_boot: bool,
     pub enable_rust_kernel: bool,
     pub enable_scx: bool,
     pub enable_guarded_uutils: bool,
@@ -33,15 +44,16 @@ pub struct InstallConfig {
 impl InstallConfig {
     /// Validates user inputs before any destructive partitioning or LUKS operation.
     pub fn validate(&self) -> Result<()> {
-        if !self.disk.starts_with("/dev/")
-            || self.disk.len() < 7
-            || self.disk.contains("..")
-            || self.disk.chars().any(char::is_whitespace)
-        {
-            return Err(AchrustError::InvalidConfig(format!(
-                "invalid target disk path `{}` (must be a clean `/dev/...` block device)",
-                self.disk
-            )));
+        validate_dev_path(&self.disk, "target disk")?;
+
+        if self.manual_dual_boot {
+            validate_dev_path(&self.efi_partition, "EFI partition")?;
+            validate_dev_path(&self.root_partition, "root partition")?;
+            if self.efi_partition == self.root_partition {
+                return Err(AchrustError::InvalidConfig(
+                    "dual-boot EFI partition and root partition cannot be the same device".into(),
+                ));
+            }
         }
 
         if self.hostname.is_empty()
@@ -104,6 +116,19 @@ impl InstallConfig {
     }
 }
 
+fn validate_dev_path(path: &str, label: &str) -> Result<()> {
+    if !path.starts_with("/dev/")
+        || path.len() < 7
+        || path.contains("..")
+        || path.chars().any(char::is_whitespace)
+    {
+        return Err(AchrustError::InvalidConfig(format!(
+            "invalid {label} path `{path}` (must be a clean `/dev/...` block device)"
+        )));
+    }
+    Ok(())
+}
+
 /// Real-time progress update emitted while executing an [`InstallPlan`].
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
@@ -131,6 +156,7 @@ pub enum InstallAction {
         is_ssd: bool,
         enable_luks: bool,
         kernel_pkg: String,
+        extra_cmdline: String,
     },
 }
 
@@ -165,25 +191,37 @@ impl InstallPlan {
             .map(|d| !d.rotational)
             .unwrap_or_else(|| hw.has_ssd());
 
-        let (efi_part, root_part) = partition_paths(&cfg.disk);
+        let (efi_part, root_part) = if cfg.manual_dual_boot {
+            (cfg.efi_partition.clone(), cfg.root_partition.clone())
+        } else {
+            partition_paths(&cfg.disk)
+        };
+
         let kernel_pkg = if cfg.enable_rust_kernel {
             "linux-achrust"
         } else {
             "linux"
         };
+        let extra_cmdline = hw.kernel_cmdline_extras().join(" ");
 
         let mut packages: Vec<String> = vec![
             "base",
             kernel_pkg,
             "linux-firmware",
+            "sof-firmware",
+            "wireless-regdb",
             "btrfs-progs",
+            "bpf",
             "limine",
             "efibootmgr",
             "networkmanager",
+            "bluez",
+            "bluez-utils",
             "pipewire",
             "pipewire-pulse",
             "wireplumber",
             "zram-generator",
+            "flatpak",
             // KDE Plasma 6 desktop
             "plasma-desktop",
             "plasma-workspace",
@@ -225,6 +263,11 @@ impl InstallPlan {
 
         if cfg.enable_rust_kernel {
             packages.push("linux-achrust-headers".into());
+        } else if hw.has_nvidia() {
+            packages.push("linux-headers".into());
+        }
+        if cfg.enable_secure_boot {
+            packages.push("sbctl".into());
         }
         if local_repo_has_package(Path::new("/opt/achrust-repo"), "achrust-core-tools-") {
             packages.push("achrust-core-tools".into());
@@ -251,7 +294,7 @@ impl InstallPlan {
         let sysctl_preview = generate_sysctl_config(PerformanceProfile::Balanced, hw);
         let zram_preview = generate_zram_config(hw);
         let udev_io_preview = generate_io_scheduler_udev_rules().to_string();
-        let mkinitcpio_preview = generate_mkinitcpio_conf(cfg.enable_luks);
+        let mkinitcpio_preview = generate_mkinitcpio_conf(cfg.enable_luks, hw.has_nvidia());
 
         let mut steps = Vec::new();
         let mut push_cmd = |phase: &str, desc: &str, spec: CommandSpec| {
@@ -262,57 +305,64 @@ impl InstallPlan {
             });
         };
 
-        // 1. Partition disk (GPT: 1GiB EFI + remaining root)
-        push_cmd(
-            "Partitioning",
-            "Wipe existing GPT/MBR partition table",
-            CommandSpec::new("sgdisk", ["--zap-all", &cfg.disk]),
-        );
-        push_cmd(
-            "Partitioning",
-            "Create 1 GiB EFI System Partition",
-            CommandSpec::new(
-                "sgdisk",
-                [
-                    "-n",
-                    "1:0:+1024M",
-                    "-t",
-                    "1:ef00",
-                    "-c",
-                    "1:ACHRUST_EFI",
-                    &cfg.disk,
-                ],
-            ),
-        );
-        push_cmd(
-            "Partitioning",
-            "Create Linux Root Partition",
-            CommandSpec::new(
-                "sgdisk",
-                [
-                    "-n",
-                    "2:0:0",
-                    "-t",
-                    "2:8304",
-                    "-c",
-                    "2:ACHRUST_ROOT",
-                    &cfg.disk,
-                ],
-            ),
-        );
-        push_cmd(
-            "Partitioning",
-            "Notify kernel of updated partition table",
-            CommandSpec::new("partprobe", [&cfg.disk]),
-        );
+        // 1. Partitioning (Erase whole disk OR preserve existing OS/EFI in Dual-Boot mode)
+        if !cfg.manual_dual_boot {
+            push_cmd(
+                "Partitioning",
+                "Wipe existing GPT/MBR partition table",
+                CommandSpec::new("sgdisk", ["--zap-all", &cfg.disk]),
+            );
+            push_cmd(
+                "Partitioning",
+                "Create 1 GiB EFI System Partition",
+                CommandSpec::new(
+                    "sgdisk",
+                    [
+                        "-n",
+                        "1:0:+1024M",
+                        "-t",
+                        "1:ef00",
+                        "-c",
+                        "1:ACHRUST_EFI",
+                        &cfg.disk,
+                    ],
+                ),
+            );
+            push_cmd(
+                "Partitioning",
+                "Create Linux Root Partition",
+                CommandSpec::new(
+                    "sgdisk",
+                    [
+                        "-n",
+                        "2:0:0",
+                        "-t",
+                        "2:8304",
+                        "-c",
+                        "2:ACHRUST_ROOT",
+                        &cfg.disk,
+                    ],
+                ),
+            );
+            push_cmd(
+                "Partitioning",
+                "Notify kernel of updated partition table",
+                CommandSpec::new("partprobe", [&cfg.disk]),
+            );
+            push_cmd(
+                "Formatting",
+                "Format EFI System Partition (FAT32)",
+                CommandSpec::new("mkfs.fat", ["-F", "32", "-n", "ACHRUST_EFI", &efi_part]),
+            );
+        } else {
+            push_cmd(
+                "Dual-Boot Verify",
+                "Verify existing EFI System Partition without formatting (preserves Windows/other OS)",
+                CommandSpec::new("blkid", [&efi_part]),
+            );
+        }
 
-        // 2. Format EFI & optional LUKS2 container (passphrase piped safely via stdin)
-        push_cmd(
-            "Formatting",
-            "Format EFI System Partition (FAT32)",
-            CommandSpec::new("mkfs.fat", ["-F", "32", "-n", "ACHRUST_EFI", &efi_part]),
-        );
-
+        // 2. Optional LUKS2 container on target root partition
         let btrfs_dev = if cfg.enable_luks {
             let pass_payload = format!("{}\n", cfg.luks_passphrase);
             push_cmd(
@@ -354,7 +404,7 @@ impl InstallPlan {
         // 3. Create Btrfs filesystem & AchrustOS subvolume layout
         push_cmd(
             "Btrfs Layout",
-            "Format root volume with Btrfs",
+            "Format target root volume with Btrfs",
             CommandSpec::new("mkfs.btrfs", ["-f", "-L", "ACHRUST_ROOT", &btrfs_dev]),
         );
         push_cmd(
@@ -465,7 +515,7 @@ impl InstallPlan {
         );
         push_file(
             "System Config",
-            "Write /etc/mkinitcpio.conf (btrfs, plymouth, optional encrypt)",
+            "Write /etc/mkinitcpio.conf (btrfs, plymouth, optional encrypt/nvidia)",
             "/mnt/etc/mkinitcpio.conf",
             mkinitcpio_preview.clone(),
             0o644,
@@ -493,10 +543,17 @@ impl InstallPlan {
         );
         push_file(
             "Security",
-            "Grant wheel group sudo-rs privilege",
+            "Grant wheel group sudo/sudo-rs privilege",
             "/mnt/etc/sudoers.d/10-achrust-wheel",
             "%wheel ALL=(ALL:ALL) ALL\n".into(),
             0o440,
+        );
+        push_file(
+            "Package Repository",
+            "Configure online [achrust] rolling package mirrorlist",
+            "/mnt/etc/pacman.d/achrust-mirrorlist",
+            "# AchrustOS Official Rolling Repository (GitHub Pages)\nServer = https://locshadowvn.github.io/AchrustOS/repo/$arch\n".into(),
+            0o644,
         );
 
         // Resolve real UUIDs via blkid and write /mnt/etc/fstab + /mnt/boot/limine.conf
@@ -511,10 +568,11 @@ impl InstallPlan {
                 is_ssd,
                 enable_luks: cfg.enable_luks,
                 kernel_pkg: kernel_pkg.to_string(),
+                extra_cmdline: extra_cmdline.clone(),
             },
         });
 
-        // 7. Chroot finalization: timezone, locale-gen, user + chpasswd, services, initramfs, Limine UEFI
+        // 7. Chroot finalization: timezone, locale-gen, user + chpasswd, services, initramfs, Limine UEFI, optional Secure Boot
         let mut push_cmd = |phase: &str, desc: &str, spec: CommandSpec| {
             steps.push(InstallStep {
                 phase: phase.to_string(),
@@ -543,7 +601,7 @@ impl InstallPlan {
         );
         push_cmd(
             "Chroot Setup",
-            "Create primary user in wheel/video/audio groups",
+            "Create primary user in wheel/video/audio/storage groups",
             CommandSpec::new(
                 "arch-chroot",
                 [
@@ -551,7 +609,7 @@ impl InstallPlan {
                     "useradd",
                     "-m",
                     "-G",
-                    "wheel,video,audio",
+                    "wheel,video,audio,storage",
                     "-s",
                     "/bin/bash",
                     &cfg.username,
@@ -564,47 +622,69 @@ impl InstallPlan {
             CommandSpec::new("arch-chroot", ["/mnt", "chpasswd"])
                 .with_stdin(format!("{}:{}\n", cfg.username, cfg.password)),
         );
+
+        let mut services = vec![
+            "/mnt",
+            "systemctl",
+            "enable",
+            "NetworkManager",
+            "bluetooth",
+            "sddm",
+            "ntpd-rs",
+            "achrust-hwd",
+            "achrust-scx",
+            "achrust-ublk",
+            "achrust-ebpf-guard",
+            "achrust-updater-check.timer",
+        ];
+        if hw.is_hybrid_gpu() {
+            services.push("switcheroo-control");
+        }
         push_cmd(
             "Chroot Setup",
-            "Enable NetworkManager, SDDM, ntpd-rs, and AchrustOS Rust daemons",
-            CommandSpec::new(
-                "arch-chroot",
-                [
-                    "/mnt",
-                    "systemctl",
-                    "enable",
-                    "NetworkManager",
-                    "sddm",
-                    "ntpd-rs",
-                    "achrust-hwd",
-                    "achrust-scx",
-                    "achrust-ublk",
-                    "achrust-ebpf-guard",
-                    "achrust-updater-check.timer",
-                ],
-            ),
+            "Enable NetworkManager, Bluetooth, SDDM, ntpd-rs, and AchrustOS Rust daemons",
+            CommandSpec::new("arch-chroot", services),
         );
         push_cmd(
             "Bootloader & Initramfs",
             "Build initramfs images with mkinitcpio -P",
             CommandSpec::new("arch-chroot", ["/mnt", "mkinitcpio", "-P"]),
         );
+
+        // Install Limine into dedicated `/EFI/ACHRUST/BOOTX64.EFI` (Dual-Boot safe — never clobbers Windows)
+        let efi_dir = "/mnt/boot/EFI/ACHRUST";
+        let efi_bin = "/mnt/boot/EFI/ACHRUST/BOOTX64.EFI";
+        let efi_loader = "/EFI/ACHRUST/BOOTX64.EFI";
+        let efi_part_num = extract_partition_number(&efi_part).unwrap_or_else(|| "1".to_string());
+
         push_cmd(
             "Bootloader & Initramfs",
-            "Install Limine UEFI binary to /boot/EFI/BOOT/BOOTX64.EFI",
-            CommandSpec::new("mkdir", ["-p", "/mnt/boot/EFI/BOOT"]),
+            "Create dedicated /boot/EFI/ACHRUST directory (Dual-Boot safe)",
+            CommandSpec::new("mkdir", ["-p", efi_dir]),
         );
         push_cmd(
             "Bootloader & Initramfs",
-            "Copy Limine EFI bootloader",
-            CommandSpec::new(
-                "cp",
-                [
-                    "/mnt/usr/share/limine/BOOTX64.EFI",
-                    "/mnt/boot/EFI/BOOT/BOOTX64.EFI",
-                ],
-            ),
+            "Copy Limine UEFI bootloader into /boot/EFI/ACHRUST/BOOTX64.EFI",
+            CommandSpec::new("cp", ["/mnt/usr/share/limine/BOOTX64.EFI", efi_bin]),
         );
+        if !cfg.manual_dual_boot {
+            push_cmd(
+                "Bootloader & Initramfs",
+                "Also install UEFI fallback /boot/EFI/BOOT/BOOTX64.EFI",
+                CommandSpec::new("mkdir", ["-p", "/mnt/boot/EFI/BOOT"]),
+            );
+            push_cmd(
+                "Bootloader & Initramfs",
+                "Copy UEFI fallback binary",
+                CommandSpec::new(
+                    "cp",
+                    [
+                        "/mnt/usr/share/limine/BOOTX64.EFI",
+                        "/mnt/boot/EFI/BOOT/BOOTX64.EFI",
+                    ],
+                ),
+            );
+        }
         push_cmd(
             "Bootloader & Initramfs",
             "Register AchrustOS UEFI boot entry",
@@ -615,14 +695,51 @@ impl InstallPlan {
                     "--disk",
                     &cfg.disk,
                     "--part",
-                    "1",
+                    &efi_part_num,
                     "--label",
                     "AchrustOS (Limine)",
                     "--loader",
-                    "/EFI/BOOT/BOOTX64.EFI",
+                    efi_loader,
                 ],
             ),
         );
+
+        if cfg.enable_secure_boot {
+            push_cmd(
+                "Secure Boot (sbctl)",
+                "Create custom UEFI Secure Boot keys via sbctl",
+                CommandSpec::new("arch-chroot", ["/mnt", "sbctl", "create-keys"]),
+            );
+            push_cmd(
+                "Secure Boot (sbctl)",
+                "Sign Limine UEFI binary for Secure Boot",
+                CommandSpec::new(
+                    "arch-chroot",
+                    [
+                        "/mnt",
+                        "sbctl",
+                        "sign",
+                        "-s",
+                        "/boot/EFI/ACHRUST/BOOTX64.EFI",
+                    ],
+                ),
+            );
+            push_cmd(
+                "Secure Boot (sbctl)",
+                "Sign Linux kernel image for Secure Boot",
+                CommandSpec::new(
+                    "arch-chroot",
+                    [
+                        "/mnt",
+                        "sbctl",
+                        "sign",
+                        "-s",
+                        &format!("/boot/vmlinuz-{kernel_pkg}"),
+                    ],
+                ),
+            );
+        }
+
         push_cmd(
             "Baseline Snapshot",
             "Create initial read-only Btrfs recovery snapshot",
@@ -647,10 +764,11 @@ impl InstallPlan {
             .collect();
 
         let fstab_preview = generate_fstab("<ROOT-UUID>", "<EFI-UUID>", is_ssd);
-        let limine_preview = generate_limine_config(
+        let limine_preview = generate_limine_config_with_options(
             "<ROOT-UUID>",
             cfg.enable_luks.then_some("<LUKS-UUID>"),
             kernel_pkg,
+            &extra_cmdline,
             &[],
             5,
         );
@@ -758,6 +876,7 @@ impl InstallPlan {
                     is_ssd,
                     enable_luks,
                     kernel_pkg,
+                    extra_cmdline,
                 } => {
                     let efi_uuid = resolve_uuid(runner, efi_part, dry_run, "<EFI-UUID>")?;
                     let root_uuid = resolve_uuid(runner, btrfs_dev, dry_run, "<ROOT-UUID>")?;
@@ -768,10 +887,11 @@ impl InstallPlan {
                     };
 
                     let fstab = generate_fstab(&root_uuid, &efi_uuid, *is_ssd);
-                    let limine = generate_limine_config(
+                    let limine = generate_limine_config_with_options(
                         &root_uuid,
                         luks_uuid.as_deref(),
                         kernel_pkg,
+                        extra_cmdline,
                         &[],
                         8,
                     );
@@ -869,7 +989,12 @@ impl InstallPlan {
     }
 }
 
-fn generate_mkinitcpio_conf(enable_luks: bool) -> String {
+fn generate_mkinitcpio_conf(enable_luks: bool, has_nvidia: bool) -> String {
+    let modules = if has_nvidia {
+        "MODULES=(btrfs nvidia nvidia_modeset nvidia_uvm nvidia_drm)"
+    } else {
+        "MODULES=(btrfs)"
+    };
     let hooks = if enable_luks {
         "HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block plymouth encrypt filesystems fsck)"
     } else {
@@ -877,12 +1002,28 @@ fn generate_mkinitcpio_conf(enable_luks: bool) -> String {
     };
     format!(
         "# Generated by AchrustOS Installer\n\
-         MODULES=(btrfs)\n\
+         {modules}\n\
          BINARIES=(/usr/bin/btrfs)\n\
          FILES=()\n\
          {hooks}\n\
          COMPRESSION=\"zstd\"\n"
     )
+}
+
+fn extract_partition_number(part_path: &str) -> Option<String> {
+    let digits: String = part_path
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
+    if digits.is_empty() {
+        None
+    } else {
+        Some(digits)
+    }
 }
 
 fn resolve_uuid(
@@ -944,12 +1085,16 @@ mod tests {
     fn sample_cfg(dry_run: bool) -> InstallConfig {
         InstallConfig {
             disk: "/dev/nvme0n1".into(),
+            manual_dual_boot: false,
+            efi_partition: "/dev/nvme0n1p1".into(),
+            root_partition: "/dev/nvme0n1p5".into(),
             hostname: "achrust".into(),
             username: "loc".into(),
             password: "strongpassword".into(),
             timezone: "Asia/Ho_Chi_Minh".into(),
             enable_luks: true,
             luks_passphrase: "achrust-luks-secret".into(),
+            enable_secure_boot: true,
             enable_rust_kernel: true,
             enable_scx: true,
             enable_guarded_uutils: true,
@@ -965,6 +1110,12 @@ mod tests {
         bad_disk.disk = "/etc/passwd".into();
         assert!(bad_disk.validate().is_err());
 
+        let mut same_parts = sample_cfg(true);
+        same_parts.manual_dual_boot = true;
+        same_parts.efi_partition = "/dev/nvme0n1p1".into();
+        same_parts.root_partition = "/dev/nvme0n1p1".into();
+        assert!(same_parts.validate().is_err());
+
         let mut bad_user = sample_cfg(true);
         bad_user.username = "root".into();
         assert!(bad_user.validate().is_err());
@@ -975,23 +1126,29 @@ mod tests {
     }
 
     #[test]
-    fn builds_and_streams_dry_run_install_plan() {
+    fn builds_dual_boot_secure_boot_and_nvidia_hybrid_plan() {
         let hw = HardwareProfile {
             cpu_model: "AMD Ryzen 7".into(),
             cpu_vendor: CpuVendor::Amd,
             cpu_cores: 8,
             isa_level: IsaLevel::X86_64V3,
-            gpus: vec![GpuVendor::Amd],
+            gpus: vec![GpuVendor::Amd, GpuVendor::Nvidia],
             total_ram_mib: 16384,
             has_battery: true,
             storage_devices: vec![],
         };
-        let cfg = sample_cfg(true);
+        let mut cfg = sample_cfg(true);
+        cfg.manual_dual_boot = true;
         let plan = InstallPlan::build(&cfg, &hw);
-        assert!(plan.packages.iter().any(|p| p == "linux-achrust"));
-        assert!(plan.packages.iter().any(|p| p == "plasma-desktop"));
-        assert!(plan.packages.iter().any(|p| p == "sudo-rs"));
-        assert!(plan.mkinitcpio_preview.contains("plymouth encrypt"));
+
+        // Dual-boot MUST NOT wipe disk or reformat existing Windows EFI
+        assert!(plan.commands.iter().all(|c| c.program != "sgdisk"));
+        assert!(plan.commands.iter().all(|c| c.program != "mkfs.fat"));
+        assert!(plan.packages.iter().any(|p| p == "sbctl"));
+        assert!(plan.packages.iter().any(|p| p == "nvidia-prime"));
+        assert!(plan.limine_preview.contains("nvidia_drm.modeset=1"));
+        assert!(plan.limine_preview.contains("amd_pstate=active"));
+        assert!(plan.mkinitcpio_preview.contains("nvidia_drm"));
 
         let runner = DryRunRunner::new();
         let mut events = Vec::new();
@@ -1000,7 +1157,6 @@ mod tests {
             .unwrap();
         assert_eq!(executed, plan.steps.len());
         assert_eq!(events.last().unwrap().percent, 100.0);
-        // Secrets must never leak in recorded command display lines
         assert!(
             runner
                 .commands()

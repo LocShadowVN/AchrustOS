@@ -161,7 +161,9 @@ impl HardwareProfile {
                 GpuVendor::Nvidia => {
                     add("nvidia-open-dkms");
                     add("nvidia-utils");
+                    add("nvidia-settings");
                     add("egl-wayland");
+                    add("libva-nvidia-driver");
                 }
                 GpuVendor::Virtio => {
                     add("vulkan-virtio");
@@ -169,7 +171,35 @@ impl HardwareProfile {
                 GpuVendor::Unknown => {}
             }
         }
+        if self.is_hybrid_gpu() {
+            add("nvidia-prime");
+            add("switcheroo-control");
+        }
         pkgs
+    }
+
+    /// Returns whether an NVIDIA discrete GPU is present.
+    pub fn has_nvidia(&self) -> bool {
+        self.gpus.contains(&GpuVendor::Nvidia)
+    }
+
+    /// Returns whether this machine has dual/hybrid graphics (Intel or AMD iGPU + NVIDIA dGPU).
+    pub fn is_hybrid_gpu(&self) -> bool {
+        self.has_nvidia()
+            && (self.gpus.contains(&GpuVendor::Intel) || self.gpus.contains(&GpuVendor::Amd))
+    }
+
+    /// Returns hardware-specific kernel command line parameters (NVIDIA Wayland KMS, AMD P-State).
+    pub fn kernel_cmdline_extras(&self) -> Vec<&'static str> {
+        let mut extras = Vec::new();
+        if self.has_nvidia() {
+            extras.push("nvidia_drm.modeset=1");
+            extras.push("nvidia_drm.fbdev=1");
+        }
+        if self.cpu_vendor == CpuVendor::Amd {
+            extras.push("amd_pstate=active");
+        }
+        extras
     }
 
     /// Calculates optimal zram capacity in MiB.
@@ -399,5 +429,13 @@ processor\t: 1
         let pkgs = profile.gpu_packages();
         assert!(pkgs.contains(&"vulkan-radeon"));
         assert!(pkgs.contains(&"nvidia-open-dkms"));
+        assert!(pkgs.contains(&"nvidia-prime"));
+        assert!(pkgs.contains(&"switcheroo-control"));
+        assert!(profile.is_hybrid_gpu());
+        assert!(
+            profile
+                .kernel_cmdline_extras()
+                .contains(&"nvidia_drm.modeset=1")
+        );
     }
 }

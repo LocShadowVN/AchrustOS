@@ -36,7 +36,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -47,7 +46,6 @@ version = "0.1.0"
 name = "achrust-ebpf-guard"
 version = "0.1.0"
 dependencies = [
- "achrust-core",
  "achrust-ebpf-common",
  "anyhow",
  "clap",
@@ -83,7 +81,6 @@ dependencies = [
 name = "achrust-ublk"
 version = "0.1.0"
 dependencies = [
- "achrust-core",
  "anyhow",
  "clap",
  "serde",
@@ -99,6 +96,18 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
+name = "achrust-welcome"
+version = "0.1.0"
+dependencies = [
+ "achrust-core",
+ "anyhow",
+ "clap",
+ "serde",
  "slint",
  "slint-build",
 ]

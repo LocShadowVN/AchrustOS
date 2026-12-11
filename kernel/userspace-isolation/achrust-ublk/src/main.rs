@@ -4,6 +4,7 @@
 mod backend;
 mod driver;
 mod uapi;
+mod uring;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -193,8 +194,15 @@ fn main() -> Result<()> {
                     "/dev/ublk-control missing. Boot into `linux-achrust` or run `modprobe ublk_drv`."
                 );
             }
-            bail!(
-                "live io_uring UBLK_CMD_ADD_DEV attachment requires CAP_SYS_ADMIN on linux-achrust; start via `systemctl start achrust-ublk.service`"
+            let client = uring::UblkControlClient::open()?;
+            let mut dev_info = info;
+            let res = client.add_device(&mut dev_info)?;
+            if res < 0 {
+                bail!("UBLK_CMD_ADD_DEV returned kernel errno {res} (ensure CAP_SYS_ADMIN / root)");
+            }
+            println!(
+                "[achrust-ublk] LIVE kernel control plane attached: allocated /dev/ublkb{} (queues={}, sectors={})",
+                dev_info.dev_id, dev_info.nr_hw_queues, params.dev_sectors
             );
         }
     }

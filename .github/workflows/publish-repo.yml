@@ -1,0 +1,102 @@
+name: Publish Pacman Repository (GitHub Pages)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_kernel:
+        description: "Also compile & publish linux-achrust kernel into online repo"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-pacman-repo
+  cancel-in-progress: false
+
+jobs:
+  build-repo:
+    name: Build Arch Packages & Generate [achrust] Pacman DB
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust nightly & prebuilt bpf-linker for Aya eBPF LSM ELF
+        run: |
+          rustup toolchain install nightly --component rust-src
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: bpf-linker
+
+      - name: Compile Aya eBPF LSM ELF (bpfel-unknown-none)
+        working-directory: kernel/userspace-isolation/achrust-ebpf-lsm
+        run: |
+          cargo +nightly build --release --target=bpfel-unknown-none -Z build-std=core
+          install -Dm644 target/bpfel-unknown-none/release/achrust-ebpf-lsm \
+            ../../../iso/airootfs/usr/lib/achrust/ebpf/achrust-ebpf-lsm
+
+      - name: Build Arch packages & [achrust] Pacman repository DB
+        env:
+          BUILD_KERNEL: ${{ inputs.build_kernel || startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          mkdir -p site/repo/x86_64
+          docker run --rm \
+            -e BUILD_KERNEL="${BUILD_KERNEL}" \
+            -v "${PWD}:/workspace" \
+            archlinux:latest \
+            bash -euo pipefail -c '
+              printf "Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch\n" | cat - /etc/pacman.d/mirrorlist > /tmp/mirrorlist.new
+              mv /tmp/mirrorlist.new /etc/pacman.d/mirrorlist
+              pacman-key --init
+              pacman-key --populate archlinux
+              pacman -Syu --noconfirm base-devel btrfs-progs rust cargo git pkgconf \
+                libxkbcommon wayland libglvnd libxcb mesa fontconfig freetype2
+
+              useradd -m builder
+              chown -R builder:builder /workspace
+
+              su - builder -c "cd /workspace && cargo build --workspace --release --locked"
+              su - builder -c "cd /workspace/packaging/achrust-core-tools && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/achrust-kde-theme && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/achrust-mirrorlist && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/achrust-keyring && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+
+              if [[ "${BUILD_KERNEL}" == "true" ]]; then
+                pacman -S --noconfirm bc bindgen clang cpio libelf lld llvm pahole perl python rust-src xz
+                su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              fi
+
+              repo-add /workspace/site/repo/x86_64/achrust.db.tar.gz /workspace/site/repo/x86_64/*.pkg.tar.*
+              cat > /workspace/site/index.html <<EOF
+              <!doctype html><meta charset="utf-8"><title>AchrustOS Pacman Repository</title>
+              <body style="background:#0F1117;color:#F1F5F9;font-family:sans-serif;padding:2rem">
+              <h1 style="color:#E85D2A">AchrustOS Official Pacman Repository</h1>
+              <p>Add to <code>/etc/pacman.conf</code>:</p>
+              <pre>[achrust]\nSigLevel = Optional TrustAll\nInclude = /etc/pacman.d/achrust-mirrorlist</pre>
+              </body>
+              EOF
+            '
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build-repo
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Pacman repository to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

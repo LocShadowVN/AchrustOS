@@ -12,10 +12,13 @@ iso/airootfs/usr/bin/achrust-installer
 iso/airootfs/usr/bin/achrust-updater
 iso/airootfs/usr/bin/achrust-hwd
 iso/airootfs/usr/bin/achrust-control
+iso/airootfs/usr/bin/achrust-welcome
 iso/airootfs/usr/bin/scx-achrust
 iso/airootfs/usr/bin/achrust-ebpf-guard
 iso/airootfs/usr/bin/achrust-ublk
+iso/airootfs/usr/lib/achrust/ebpf/
 iso/airootfs/opt/achrust-repo/
+/site
 kernel/linux-achrust/src/
 kernel/linux-achrust/pkg/
 kernel/linux-achrust/*.tar.*

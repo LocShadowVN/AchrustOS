@@ -6,6 +6,7 @@ members = [
     "crates/achrust-updater",
     "crates/achrust-hw",
     "crates/achrust-control",
+    "crates/achrust-welcome",
     "kernel/userspace-isolation/scx-achrust",
     "kernel/userspace-isolation/achrust-ebpf-common",
     "kernel/userspace-isolation/achrust-ebpf-guard",

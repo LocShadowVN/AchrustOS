@@ -11,7 +11,7 @@ bash -n scripts/build-iso.sh scripts/test-qemu.sh scripts/smoke-test-qemu.sh scr
 bash -n iso/profiledef.sh iso/airootfs/usr/local/bin/achrust-rust-userland-check iso/airootfs/usr/local/bin/achrust-live-init
 test -L iso/airootfs/etc/systemd/system/display-manager.service
 test -L iso/airootfs/etc/systemd/system/default.target
-bash -n kernel/linux-achrust/PKGBUILD packaging/achrust-core-tools/PKGBUILD packaging/achrust-kde-theme/PKGBUILD
+bash -n kernel/linux-achrust/PKGBUILD packaging/achrust-core-tools/PKGBUILD packaging/achrust-kde-theme/PKGBUILD packaging/achrust-mirrorlist/PKGBUILD packaging/achrust-keyring/PKGBUILD
 
 echo "[2/4] Validating KDE Plasma 6 theme JSON, SVG, and SDDM QML assets..."
 python3 - <<'PY'
@@ -40,9 +40,12 @@ cargo run --offline -q -p achrust-hw -- status
 cargo run --offline -q -p achrust-installer -- --headless --dry-run true --disk /dev/vda --hostname achrust --username dev >/dev/null
 cargo run --offline -q -p achrust-updater -- --dry-run true upgrade >/dev/null
 cargo run --offline -q -p achrust-control -- --headless
+cargo run --offline -q -p achrust-welcome -- list >/dev/null
+cargo run --offline -q -p achrust-welcome -- install gaming daily --dry-run true >/dev/null
 cargo run --offline -q -p scx-achrust -- status
 cargo run --offline -q -p achrust-ebpf-guard -- audit
 cargo run --offline -q -p achrust-ebpf-guard -- compile-policy >/dev/null
+cargo run --offline -q -p achrust-ebpf-guard -- attach --dry-run true >/dev/null
 cargo run --offline -q -p achrust-ebpf-guard -- simulate --path /.snapshots/pre-1 --write true --uid 1000
 cargo run --offline -q -p achrust-ublk -- probe
 cargo run --offline -q -p achrust-ublk -- bench --size-mib 4 --ops 64 --verify-integrity true

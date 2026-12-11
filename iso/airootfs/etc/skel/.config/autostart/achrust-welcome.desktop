@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AchrustOS Welcome
+Comment=First-Boot Setup Wizard
+Exec=/usr/bin/achrust-welcome --autostart
+Icon=distributor-logo
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;

@@ -28,6 +28,22 @@ struct Cli {
     #[arg(long, default_value = "/dev/vda")]
     disk: String,
 
+    /// Preserve existing EFI/Windows partitions instead of wiping the whole disk.
+    #[arg(long, default_value_t = false)]
+    dual_boot: bool,
+
+    /// Existing EFI partition path when `--dual-boot` is set.
+    #[arg(long, default_value = "/dev/vda1")]
+    efi_part: String,
+
+    /// Target root partition path when `--dual-boot` is set.
+    #[arg(long, default_value = "/dev/vda2")]
+    root_part: String,
+
+    /// Enable UEFI Secure Boot key generation & signing via `sbctl`.
+    #[arg(long, default_value_t = false)]
+    secure_boot: bool,
+
     #[arg(long, default_value = "achrust")]
     hostname: String,
 
@@ -56,12 +72,16 @@ fn main() -> Result<()> {
     if cli.headless {
         let cfg = InstallConfig {
             disk: cli.disk,
+            manual_dual_boot: cli.dual_boot,
+            efi_partition: cli.efi_part,
+            root_partition: cli.root_part,
             hostname: cli.hostname,
             username: cli.username,
             password: cli.password,
             timezone: cli.timezone,
             enable_luks: cli.luks,
             luks_passphrase: cli.luks_passphrase,
+            enable_secure_boot: cli.secure_boot,
             enable_rust_kernel: true,
             enable_scx: true,
             enable_guarded_uutils: true,
@@ -138,12 +158,16 @@ fn run_gui(hw: HardwareProfile, cli: Cli) -> Result<()> {
     ui.set_scx_summary(hw.recommended_scx_scheduler().into());
     ui.set_detected_disks(disk_list.into());
     ui.set_disk_path(cli.disk.into());
+    ui.set_manual_dual_boot(cli.dual_boot);
+    ui.set_efi_partition(cli.efi_part.into());
+    ui.set_root_partition(cli.root_part.into());
     ui.set_hostname(cli.hostname.into());
     ui.set_username(cli.username.into());
     ui.set_password(cli.password.into());
     ui.set_timezone(cli.timezone.into());
     ui.set_enable_luks(cli.luks);
     ui.set_luks_passphrase(cli.luks_passphrase.into());
+    ui.set_enable_secure_boot(cli.secure_boot);
     ui.set_dry_run_mode(cli.dry_run);
     // On a live ISO built without custom linux-achrust in /opt/achrust-repo, default to standard `linux`
     // so live pacstrap succeeds immediately; keep `true` when linux-achrust is bundled or on dev hosts.
@@ -272,12 +296,16 @@ fn run_gui(hw: HardwareProfile, cli: Cli) -> Result<()> {
 fn read_config(ui: &InstallerWindow) -> InstallConfig {
     InstallConfig {
         disk: ui.get_disk_path().to_string(),
+        manual_dual_boot: ui.get_manual_dual_boot(),
+        efi_partition: ui.get_efi_partition().to_string(),
+        root_partition: ui.get_root_partition().to_string(),
         hostname: ui.get_hostname().to_string(),
         username: ui.get_username().to_string(),
         password: ui.get_password().to_string(),
         timezone: ui.get_timezone().to_string(),
         enable_luks: ui.get_enable_luks(),
         luks_passphrase: ui.get_luks_passphrase().to_string(),
+        enable_secure_boot: ui.get_enable_secure_boot(),
         enable_rust_kernel: ui.get_enable_rust_kernel(),
         enable_scx: ui.get_enable_scx(),
         enable_guarded_uutils: ui.get_enable_guarded_uutils(),

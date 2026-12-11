@@ -1,0 +1,231 @@
+import { CheckBox, ScrollView } from "std-widgets.slint";
+
+component BundleTile inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in-out property <bool> selected;
+    in property <bool> enabled: true;
+
+    height: 82px;
+    border-radius: 12px;
+    background: selected ? #261C18 : (ta.has-hover ? #232B3D : #1E2534);
+    border-width: 1px;
+    border-color: selected ? #E85D2A : #2A3347;
+
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: start;
+
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            background: selected ? #E85D2A : #161B26;
+            border-width: 1px;
+            border-color: selected ? #F26B3A : #334155;
+            Text {
+                text: selected ? "✓" : "";
+                color: #FFFFFF;
+                font-size: 13px;
+                font-weight: 800;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            alignment: center;
+            Text { text: title; color: #F8FAFC; font-size: 14px; font-weight: 700; }
+            Text { text: subtitle; color: #94A3B8; font-size: 11px; wrap: word-wrap; }
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.selected = !root.selected; }
+    }
+}
+
+component ActionBtn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 40px;
+    min-width: 140px;
+    border-radius: 10px;
+    opacity: enabled ? 1.0 : 0.45;
+    background: primary ? (ta.has-hover && enabled ? #F26B3A : #E85D2A) : (ta.has-hover && enabled ? #283145 : #1E2534);
+    border-width: primary ? 0px : 1px;
+    border-color: #2A3347;
+
+    Text {
+        text: root.text;
+        color: #FFFFFF;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component WelcomeWindow inherits Window {
+    title: "Welcome to AchrustOS — First-Boot Setup";
+    preferred-width: 960px;
+    preferred-height: 660px;
+    background: #0F1117;
+
+    in-out property <string> hw-banner: "Detecting hardware...";
+    in-out property <string> isolation-banner: "Hybrid Rust Isolation";
+    in-out property <bool> select-gaming: false;
+    in-out property <bool> select-daily: true;
+    in-out property <bool> select-dev: false;
+    in-out property <bool> select-creator: false;
+    in-out property <bool> enable-flathub: true;
+    in-out property <bool> enable-scx: true;
+    in-out property <bool> dry-run-mode: false;
+    in-out property <bool> show-on-startup: true;
+    in-out property <bool> is-busy: false;
+    in-out property <float> progress-percent: 0.0;
+    in-out property <string> status-text: "Select your software bundles and click Apply Setup.";
+    in-out property <string> output-log: "";
+
+    callback apply-setup();
+    callback open-control();
+    callback open-updater();
+    callback toggle-autostart(bool);
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+
+        // Hero Card
+        Rectangle {
+            border-radius: 14px;
+            background: #161B26;
+            border-width: 1px;
+            border-color: #2A3347;
+            HorizontalLayout {
+                padding: 18px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text { text: "Welcome to AchrustOS"; color: #E85D2A; font-size: 24px; font-weight: 800; }
+                    Text { text: hw-banner; color: #F1F5F9; font-size: 13px; }
+                    Text { text: isolation-banner; color: #38BDF8; font-size: 12px; }
+                }
+                VerticalLayout {
+                    spacing: 8px;
+                    alignment: center;
+                    ActionBtn { text: "Control Center"; primary: false; clicked => { open-control(); } }
+                    ActionBtn { text: "Btrfs Updater"; primary: false; clicked => { open-updater(); } }
+                }
+            }
+        }
+
+        // 1-Click Bundles Grid (2x2)
+        Text { text: "1-Click Software & Hardware Stacks"; color: #F1F5F9; font-size: 15px; font-weight: 700; }
+        HorizontalLayout {
+            spacing: 12px;
+            BundleTile {
+                horizontal-stretch: 1;
+                title: "Browsers, Codecs & Daily Essentials";
+                subtitle: "Firefox, Flatpak, VLC, LibreOffice, Okular, GStreamer multimedia codecs";
+                selected <=> select-daily;
+                enabled: !is-busy;
+            }
+            BundleTile {
+                horizontal-stretch: 1;
+                title: "Gaming & Proton Stack";
+                subtitle: "Steam, GameMode, MangoHud, Gamescope, Lutris, Wine Staging + 32-bit Vulkan";
+                selected <=> select-gaming;
+                enabled: !is-busy;
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            BundleTile {
+                horizontal-stretch: 1;
+                title: "Rust & Systems Developer Workstation";
+                subtitle: "rustup, clang, lld, cmake, gdb, podman, neovim, GitHub CLI";
+                selected <=> select-dev;
+                enabled: !is-busy;
+            }
+            BundleTile {
+                horizontal-stretch: 1;
+                title: "Creative, Video & Audio Production";
+                subtitle: "OBS Studio, FFmpeg, GIMP, Inkscape, Kdenlive, Blender, PipeWire JACK";
+                selected <=> select-creator;
+                enabled: !is-busy;
+            }
+        }
+
+        // Quick Toggles
+        HorizontalLayout {
+            spacing: 16px;
+            CheckBox { text: "Enable Flathub (Flatpak)"; checked <=> enable-flathub; enabled: !is-busy; }
+            CheckBox { text: "Activate Rust sched_ext scheduler"; checked <=> enable-scx; enabled: !is-busy; }
+            CheckBox { text: "Dry-run preview"; checked <=> dry-run-mode; enabled: !is-busy; }
+            Rectangle { horizontal-stretch: 1; }
+            CheckBox {
+                text: "Show on login";
+                checked <=> show-on-startup;
+                toggled => { toggle-autostart(show-on-startup); }
+            }
+        }
+
+        // Progress + Live Stream
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 12px;
+            background: #0B0E14;
+            border-width: 1px;
+            border-color: #2A3347;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                HorizontalLayout {
+                    Text { text: status-text; color: #38BDF8; font-size: 12px; font-weight: 600; horizontal-stretch: 1; }
+                    Text { text: Math.round(progress-percent) + "%"; color: #E85D2A; font-size: 12px; font-weight: 700; }
+                }
+                Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    background: #1E2534;
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        height: parent.height;
+                        width: parent.width * Math.clamp(progress-percent / 100.0, 0.0, 1.0);
+                        border-radius: 3px;
+                        background: #E85D2A;
+                    }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    Text { text: output-log; color: #CBD5E1; font-size: 11px; wrap: word-wrap; }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            ActionBtn {
+                text: is-busy ? "Applying..." : "Apply Selected Setup";
+                primary: true;
+                enabled: !is-busy;
+                clicked => { apply-setup(); }
+            }
+        }
+    }
+}

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AchrustOS Welcome
+Comment=First-Boot Hardware Check & 1-Click Gaming/Dev/Daily Stack Setup
+Exec=/usr/bin/achrust-welcome
+Icon=distributor-logo
+Terminal=false
+Categories=System;Settings;

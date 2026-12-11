@@ -90,8 +90,12 @@ export component InstallerWindow inherits Window {
     in-out property <string> scx-summary: "scx_lavd";
     in-out property <string> disk-path: "/dev/nvme0n1";
     in-out property <string> detected-disks: "/dev/nvme0n1";
+    in-out property <bool> manual-dual-boot: false;
+    in-out property <string> efi-partition: "/dev/nvme0n1p1";
+    in-out property <string> root-partition: "/dev/nvme0n1p5";
     in-out property <bool> enable-luks: true;
     in-out property <string> luks-passphrase: "";
+    in-out property <bool> enable-secure-boot: false;
     in-out property <bool> enable-rust-kernel: true;
     in-out property <bool> enable-scx: true;
     in-out property <bool> enable-guarded-uutils: true;
@@ -208,8 +212,25 @@ export component InstallerWindow inherits Window {
                     Text { text: "Default layout creates @, @home, @snapshots, @log, @pkg (nodatacow), @var-tmp with zstd:3 compression and Limine snapshot boot entries."; color: #94A3B8; font-size: 13px; wrap: word-wrap; }
 
                     Text { text: "Detected Block Devices: " + detected-disks; color: #38BDF8; font-size: 12px; }
-                    Text { text: "Target Disk Path:"; color: #F1F5F9; font-size: 13px; }
+                    Text { text: "Target Disk Path (for GPT/UEFI boot registration):"; color: #F1F5F9; font-size: 13px; }
                     LineEdit { text <=> disk-path; placeholder-text: "/dev/nvme0n1"; }
+
+                    CheckBox { text: "Manual Dual-Boot Mode (preserve existing Windows/Linux EFI & partitions)"; checked <=> manual-dual-boot; }
+                    if manual-dual-boot : HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Text { text: "Existing EFI Partition (not formatted):"; color: #94A3B8; font-size: 12px; }
+                            LineEdit { text <=> efi-partition; placeholder-text: "/dev/nvme0n1p1"; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Text { text: "Target Root Partition (formatted Btrfs):"; color: #94A3B8; font-size: 12px; }
+                            LineEdit { text <=> root-partition; placeholder-text: "/dev/nvme0n1p5"; }
+                        }
+                    }
 
                     CheckBox { text: "Enable LUKS2 full-disk encryption (argon2id + aes-xts-plain64)"; checked <=> enable-luks; }
                     if enable-luks : VerticalLayout {
@@ -217,6 +238,7 @@ export component InstallerWindow inherits Window {
                         Text { text: "LUKS2 Passphrase (piped securely via stdin; min 8 chars for live install):"; color: #94A3B8; font-size: 12px; }
                         LineEdit { text <=> luks-passphrase; input-type: InputType.password; placeholder-text: "Enter encryption passphrase"; }
                     }
+                    CheckBox { text: "Enable UEFI Secure Boot signing (sbctl create-keys & sign Limine + kernel)"; checked <=> enable-secure-boot; }
                     CheckBox { text: "Safe Dry-Run mode (generate & validate plan without writing to disk)"; checked <=> dry-run-mode; }
                 }
 

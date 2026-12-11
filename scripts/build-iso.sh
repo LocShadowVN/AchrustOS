@@ -12,7 +12,7 @@ stage_binaries() {
   echo "[1/3] Building AchrustOS Rust release binaries..."
   (cd "${ROOT_DIR}" && cargo build --workspace --release)
   mkdir -p "${ISO_PROFILE}/airootfs/usr/bin"
-  for bin in achrust-installer achrust-updater achrust-hwd achrust-control scx-achrust achrust-ebpf-guard achrust-ublk; do
+  for bin in achrust-installer achrust-updater achrust-hwd achrust-control achrust-welcome scx-achrust achrust-ebpf-guard achrust-ublk; do
     cp -f "${ROOT_DIR}/target/release/${bin}" "${ISO_PROFILE}/airootfs/usr/bin/${bin}"
     chmod 755 "${ISO_PROFILE}/airootfs/usr/bin/${bin}"
   done

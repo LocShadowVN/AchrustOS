@@ -1,5 +1,5 @@
 [Unit]
-Description=AchrustOS Aya eBPF LSM Policy Verifier & Security Guard
+Description=AchrustOS Aya eBPF LSM Verifier & Live Security Guard
 After=sys-fs-bpf.mount local-fs.target
 ConditionPathExists=/sys/kernel/btf/vmlinux
 
@@ -7,7 +7,8 @@ ConditionPathExists=/sys/kernel/btf/vmlinux
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/bin/achrust-ebpf-guard audit
-ExecStart=/usr/bin/achrust-ebpf-guard compile-policy
+ExecStart=/usr/bin/achrust-ebpf-guard attach --dry-run false
+ExecStop=/usr/bin/achrust-ebpf-guard detach --dry-run false
 CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_SYS_ADMIN
 ProtectHome=true
 

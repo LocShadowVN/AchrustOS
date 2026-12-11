@@ -284,7 +284,31 @@ pub fn generate_limine_config(
     snapshots: &[BtrfsSnapshot],
     max_entries: usize,
 ) -> String {
+    generate_limine_config_with_options(
+        root_uuid,
+        crypt_uuid,
+        kernel_name,
+        "",
+        snapshots,
+        max_entries,
+    )
+}
+
+/// Generates a Limine bootloader configuration with optional extra kernel cmdline args (e.g. NVIDIA KMS / AMD P-State).
+pub fn generate_limine_config_with_options(
+    root_uuid: &str,
+    crypt_uuid: Option<&str>,
+    kernel_name: &str,
+    extra_cmdline: &str,
+    snapshots: &[BtrfsSnapshot],
+    max_entries: usize,
+) -> String {
     let lsm = "lsm=landlock,lockdown,yama,integrity,apparmor,bpf";
+    let extra = if extra_cmdline.trim().is_empty() {
+        String::new()
+    } else {
+        format!(" {}", extra_cmdline.trim())
+    };
     let crypt_arg = crypt_uuid
         .map(|u| format!("cryptdevice=UUID={u}:achrust-root "))
         .unwrap_or_default();
@@ -307,7 +331,7 @@ pub fn generate_limine_config(
         "    module_path: boot():/initramfs-{kernel_name}.img\n"
     ));
     out.push_str(&format!(
-        "    cmdline: {crypt_arg}root={root_dev} rootflags=subvol=/@ rw quiet splash {lsm}\n\n"
+        "    cmdline: {crypt_arg}root={root_dev} rootflags=subvol=/@ rw quiet splash{extra} {lsm}\n\n"
     ));
 
     out.push_str("/AchrustOS (Fallback Initramfs)\n");
@@ -317,7 +341,7 @@ pub fn generate_limine_config(
         "    module_path: boot():/initramfs-{kernel_name}-fallback.img\n"
     ));
     out.push_str(&format!(
-        "    cmdline: {crypt_arg}root={root_dev} rootflags=subvol=/@ rw {lsm}\n"
+        "    cmdline: {crypt_arg}root={root_dev} rootflags=subvol=/@ rw{extra} {lsm}\n"
     ));
 
     if !snapshots.is_empty() && max_entries > 0 {
@@ -332,7 +356,7 @@ pub fn generate_limine_config(
                 "        module_path: boot():/initramfs-{kernel_name}.img\n"
             ));
             out.push_str(&format!(
-                "        cmdline: {crypt_arg}root={root_dev} rootflags=subvol=/@snapshots/{} ro {lsm}\n",
+                "        cmdline: {crypt_arg}root={root_dev} rootflags=subvol=/@snapshots/{} ro{extra} {lsm}\n",
                 snap.id
             ));
         }

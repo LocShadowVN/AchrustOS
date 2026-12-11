@@ -1,0 +1,20 @@
+[package]
+name = "achrust-welcome"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AchrustOS First-Boot Welcome & 1-Click Stack Setup App (Rust + Slint)"
+
+[features]
+default = ["gui"]
+gui = ["dep:slint"]
+
+[dependencies]
+achrust-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+slint = { workspace = true, optional = true }
+
+[build-dependencies]
+slint-build.workspace = true

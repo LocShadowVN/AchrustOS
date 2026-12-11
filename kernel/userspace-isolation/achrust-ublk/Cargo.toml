@@ -6,7 +6,6 @@ license.workspace = true
 description = "AchrustOS Ring 3 crash-isolated Rust userspace block driver implementing Linux ublk UAPI"
 
 [dependencies]
-achrust-core.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 serde.workspace = true

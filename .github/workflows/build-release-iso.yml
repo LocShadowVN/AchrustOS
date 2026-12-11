@@ -36,6 +36,19 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h
 
+      - name: Compile Aya eBPF LSM ELF (bpfel-unknown-none) to embed in Live ISO
+        run: |
+          rustup toolchain install nightly --component rust-src
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: bpf-linker
+      - name: Build achrust-ebpf-lsm ELF into iso/airootfs/usr/lib/achrust/ebpf/
+        working-directory: kernel/userspace-isolation/achrust-ebpf-lsm
+        run: |
+          cargo +nightly build --release --target=bpfel-unknown-none -Z build-std=core
+          install -Dm644 target/bpfel-unknown-none/release/achrust-ebpf-lsm \
+            ../../../iso/airootfs/usr/lib/achrust/ebpf/achrust-ebpf-lsm
+
       - name: Build AchrustOS Rust release binaries, local repo & Live KDE ISO inside Arch container
         env:
           BUILD_KERNEL: ${{ inputs.build_kernel || startsWith(github.ref, 'refs/tags/v') }}
@@ -52,7 +65,7 @@ jobs:
 
               pacman-key --init
               pacman-key --populate archlinux
-              pacman -Syu --noconfirm archiso base-devel rust cargo git pkgconf \
+              pacman -Syu --noconfirm archiso base-devel btrfs-progs rust cargo git pkgconf \
                 libxkbcommon wayland libglvnd libxcb mesa fontconfig freetype2
 
               # Build non-root builder user for makepkg
@@ -64,18 +77,20 @@ jobs:
 
               echo "==> Staging AchrustOS binaries into iso/airootfs/usr/bin..."
               install -d /workspace/iso/airootfs/usr/bin
-              for bin in achrust-installer achrust-updater achrust-hwd achrust-control scx-achrust achrust-ebpf-guard achrust-ublk; do
+              for bin in achrust-installer achrust-updater achrust-hwd achrust-control achrust-welcome scx-achrust achrust-ebpf-guard achrust-ublk; do
                 install -Dm755 "/workspace/target/release/${bin}" "/workspace/iso/airootfs/usr/bin/${bin}"
               done
 
-              echo "==> Building Arch packages (achrust-core-tools & achrust-kde-theme)..."
-              su - builder -c "cd /workspace/packaging/achrust-core-tools && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
-              su - builder -c "cd /workspace/packaging/achrust-kde-theme && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              echo "==> Building Arch packages (achrust-core-tools, achrust-kde-theme, achrust-mirrorlist, achrust-keyring)..."
+              su - builder -c "cd /workspace/packaging/achrust-core-tools && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/achrust-kde-theme && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/achrust-mirrorlist && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/achrust-keyring && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
 
               if [[ "${BUILD_KERNEL}" == "true" ]]; then
                 echo "==> Installing Rust-for-Linux kernel build dependencies..."
                 pacman -S --noconfirm bc bindgen clang cpio libelf lld llvm pahole perl python rust-src xz
-                su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+                su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
               fi
 
               echo "==> Embedding [achrust-local] pacman repo into Live ISO (/opt/achrust-repo)..."

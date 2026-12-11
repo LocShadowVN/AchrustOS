@@ -63,6 +63,26 @@ enum Commands {
     },
     /// Validate a compiled `bpfel-unknown-none` ELF object for Aya LSM sections.
     VerifyElf { path: PathBuf },
+    /// Load, pin, and attach the compiled Aya eBPF LSM ELF into `/sys/fs/bpf/achrust` and push policy maps.
+    Attach {
+        #[arg(long, default_value = "/usr/lib/achrust/ebpf/achrust-ebpf-lsm")]
+        elf: PathBuf,
+        #[arg(long)]
+        policy: Option<PathBuf>,
+        #[arg(long, default_value = "/sys/fs/bpf/achrust")]
+        pin_dir: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        updater_pid: u32,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        dry_run: bool,
+    },
+    /// Detach and unpin active AchrustOS eBPF LSM programs & maps.
+    Detach {
+        #[arg(long, default_value = "/sys/fs/bpf/achrust")]
+        pin_dir: PathBuf,
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -236,6 +256,81 @@ pub fn simulate_access(
         reason: "no protected prefix matched".into(),
         matched_hash: None,
     }
+}
+
+/// Serializes `PolicyConfig` into its exact 16-byte little-endian kernel ABI bytes.
+pub fn encode_policy_config_bytes(cfg: &PolicyConfig) -> [u8; 16] {
+    let mut out = [0u8; 16];
+    out[0..4].copy_from_slice(&cfg.abi_version.to_le_bytes());
+    out[4..8].copy_from_slice(&cfg.flags.to_le_bytes());
+    out[8..12].copy_from_slice(&cfg.prefix_count.to_le_bytes());
+    out[12..16].copy_from_slice(&cfg.trusted_updater_pid.to_le_bytes());
+    out
+}
+
+/// Serializes `ProtectedPrefix` into its exact 80-byte little-endian kernel ABI bytes.
+pub fn encode_protected_prefix_bytes(prefix: &ProtectedPrefix) -> [u8; 80] {
+    let mut out = [0u8; 80];
+    out[0..4].copy_from_slice(&prefix.len.to_le_bytes());
+    out[4..8].copy_from_slice(&prefix.flags.to_le_bytes());
+    out[8..16].copy_from_slice(&prefix.hash.to_le_bytes());
+    out[16..80].copy_from_slice(&prefix.bytes);
+    out
+}
+
+/// Builds the ordered `bpftool` invocation sequence to load, autoattach, and populate BPF maps.
+pub fn plan_bpftool_attach_commands(
+    elf: &Path,
+    pin_dir: &Path,
+    compiled: &CompiledPolicy,
+) -> Vec<Vec<String>> {
+    let pin = pin_dir.display().to_string();
+    let mut cmds = Vec::new();
+    cmds.push(vec![
+        "prog".into(),
+        "loadall".into(),
+        elf.display().to_string(),
+        pin.clone(),
+        "autoattach".into(),
+    ]);
+
+    let cfg_bytes = encode_policy_config_bytes(&compiled.config);
+    let mut cfg_cmd = vec![
+        "map".into(),
+        "update".into(),
+        "pinned".into(),
+        format!("{pin}/POLICY_CONFIG"),
+        "key".into(),
+        "hex".into(),
+        "00".into(),
+        "00".into(),
+        "00".into(),
+        "00".into(),
+        "value".into(),
+        "hex".into(),
+    ];
+    cfg_cmd.extend(cfg_bytes.iter().map(|b| format!("{b:02x}")));
+    cmds.push(cfg_cmd);
+
+    for (idx, prefix) in compiled.prefixes.iter().enumerate() {
+        let key_bytes = (idx as u32).to_le_bytes();
+        let val_bytes = encode_protected_prefix_bytes(prefix);
+        let mut p_cmd = vec![
+            "map".into(),
+            "update".into(),
+            "pinned".into(),
+            format!("{pin}/PROTECTED_PREFIXES"),
+            "key".into(),
+            "hex".into(),
+        ];
+        p_cmd.extend(key_bytes.iter().map(|b| format!("{b:02x}")));
+        p_cmd.push("value".into());
+        p_cmd.push("hex".into());
+        p_cmd.extend(val_bytes.iter().map(|b| format!("{b:02x}")));
+        cmds.push(p_cmd);
+    }
+
+    cmds
 }
 
 /// Pure-Rust ELF64 header & section-name inspector for `bpfel-unknown-none` binaries.
@@ -448,6 +543,98 @@ fn main() -> Result<()> {
                 bail!("ELF object is not a valid AchrustOS Aya eBPF LSM binary");
             }
         }
+        Commands::Attach {
+            elf,
+            policy,
+            pin_dir,
+            updater_pid,
+            dry_run,
+        } => {
+            let pol = if let Some(path) = policy {
+                let raw = fs::read_to_string(&path)
+                    .with_context(|| format!("failed to read policy file {}", path.display()))?;
+                toml::from_str(&raw)?
+            } else {
+                IsolationPolicy::default()
+            };
+            let compiled = compile_policy(&pol, updater_pid)?;
+            let cmds = plan_bpftool_attach_commands(&elf, &pin_dir, &compiled);
+
+            if dry_run {
+                println!(
+                    "[achrust-ebpf-guard] dry-run attach plan ({} bpftool commands for {} prefixes):",
+                    cmds.len(),
+                    compiled.prefixes.len()
+                );
+                for c in &cmds {
+                    let preview: String = c.iter().take(12).cloned().collect::<Vec<_>>().join(" ");
+                    println!("  bpftool {preview} ...");
+                }
+                return Ok(());
+            }
+
+            let caps = VerifierCapabilities::probe();
+            if !caps.btf_vmlinux || !caps.bpf_lsm_enabled || !caps.bpf_fs_mounted {
+                eprintln!(
+                    "[achrust-ebpf-guard] kernel lacks BTF/BPF-LSM/bpffs (btf={}, lsm={}, bpffs={}); skipping live attach.",
+                    caps.btf_vmlinux, caps.bpf_lsm_enabled, caps.bpf_fs_mounted
+                );
+                return Ok(());
+            }
+            if !elf.exists() {
+                eprintln!(
+                    "[achrust-ebpf-guard] compiled eBPF ELF missing at {}; skipping live attach.",
+                    elf.display()
+                );
+                return Ok(());
+            }
+
+            let bytes = fs::read(&elf)?;
+            let info = inspect_bpf_elf(&bytes)?;
+            if !info.machine_bpf || info.lsm_sections.is_empty() {
+                bail!("refusing to load invalid eBPF ELF at {}", elf.display());
+            }
+
+            if pin_dir.exists() {
+                let _ = fs::remove_dir_all(&pin_dir);
+            }
+            fs::create_dir_all(&pin_dir)?;
+
+            for args in &cmds {
+                let status = std::process::Command::new("bpftool")
+                    .args(args)
+                    .status()
+                    .context("failed to execute `bpftool` (install Arch `bpf` package)")?;
+                if !status.success() {
+                    bail!(
+                        "bpftool {:?} failed with {status}",
+                        &args[..args.len().min(4)]
+                    );
+                }
+            }
+            println!(
+                "[achrust-ebpf-guard] attached {} LSM hooks & populated {} protected prefixes in {}",
+                info.lsm_sections.len(),
+                compiled.prefixes.len(),
+                pin_dir.display()
+            );
+        }
+        Commands::Detach { pin_dir, dry_run } => {
+            if dry_run {
+                println!(
+                    "[achrust-ebpf-guard] dry-run detach: would remove pinned BPF dir {}",
+                    pin_dir.display()
+                );
+                return Ok(());
+            }
+            if pin_dir.exists() {
+                fs::remove_dir_all(&pin_dir)?;
+                println!(
+                    "[achrust-ebpf-guard] detached & removed {}",
+                    pin_dir.display()
+                );
+            }
+        }
     }
     Ok(())
 }
@@ -531,5 +718,25 @@ mod tests {
         assert!(info.machine_bpf);
         assert!(info.has_maps_section);
         assert_eq!(info.lsm_sections, vec!["lsm/file_open"]);
+    }
+
+    #[test]
+    fn plans_bpftool_attach_and_binary_map_updates() {
+        let compiled = compile_policy(&IsolationPolicy::default(), 99).unwrap();
+        let cmds = plan_bpftool_attach_commands(
+            Path::new("/usr/lib/achrust/ebpf/achrust-ebpf-lsm"),
+            Path::new("/sys/fs/bpf/achrust"),
+            &compiled,
+        );
+        // 1 loadall + 1 POLICY_CONFIG + N PROTECTED_PREFIXES
+        assert_eq!(cmds.len(), 2 + compiled.prefixes.len());
+        assert_eq!(cmds[0][0], "prog");
+        assert_eq!(cmds[0][1], "loadall");
+        assert_eq!(cmds[1][3], "/sys/fs/bpf/achrust/POLICY_CONFIG");
+        assert_eq!(encode_policy_config_bytes(&compiled.config).len(), 16);
+        assert_eq!(
+            encode_protected_prefix_bytes(&compiled.prefixes[0]).len(),
+            80
+        );
     }
 }

@@ -1,0 +1,15 @@
+# Maintainer: AchrustOS Contributors
+pkgname=achrust-mirrorlist
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='AchrustOS official Pacman mirrorlist for rolling system tools, themes, and kernels'
+arch=(any)
+url='https://github.com/LocShadowVN/AchrustOS'
+license=(GPL-3.0-only)
+backup=('etc/pacman.d/achrust-mirrorlist')
+source=('achrust-mirrorlist')
+sha256sums=('SKIP')
+
+package() {
+  install -Dm644 "${srcdir}/achrust-mirrorlist" "${pkgdir}/etc/pacman.d/achrust-mirrorlist"
+}
