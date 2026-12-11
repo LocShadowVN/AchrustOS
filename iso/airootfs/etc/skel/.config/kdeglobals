@@ -1,0 +1,18 @@
+[General]
+AccentColor=232,93,42
+ColorScheme=AchrustObsidian
+TerminalApplication=alacritty
+TerminalService=Alacritty.desktop
+font=Inter,10,-1,5,400,0,0,0,0,0
+fixed=JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0
+menuFont=Inter,10,-1,5,400,0,0,0,0,0
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0
+toolBarFont=Inter,10,-1,5,400,0,0,0,0,0
+
+[Icons]
+Theme=breeze-dark
+
+[KDE]
+LookAndFeelPackage=org.achrustos.obsidian.desktop
+SingleClick=false
+widgetStyle=kvantum-dark

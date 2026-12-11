@@ -1,0 +1,14 @@
+[Unit]
+Description=AchrustOS Hardware Optimization & Rust Isolation Daemon
+After=local-fs.target sys-devices-system-cpu.device
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/achrust-hwd daemon --profile balanced --interval-secs 30
+Restart=on-failure
+RestartSec=5
+ProtectSystem=strict
+ReadWritePaths=/etc/sysctl.d /etc/systemd /etc/udev/rules.d /sys/devices/system/cpu
+
+[Install]
+WantedBy=multi-user.target

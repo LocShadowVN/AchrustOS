@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install AchrustOS
+Comment=Install AchrustOS (Btrfs + Hybrid Rust Isolation + KDE Plasma 6)
+Exec=achrust-installer --dry-run false
+Icon=system-software-install
+Terminal=false
+Categories=System;

@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/achrust-core",
+    "crates/achrust-installer",
+    "crates/achrust-updater",
+    "crates/achrust-hw",
+    "crates/achrust-control",
+    "kernel/userspace-isolation/scx-achrust",
+    "kernel/userspace-isolation/achrust-ebpf-common",
+    "kernel/userspace-isolation/achrust-ebpf-guard",
+    "kernel/userspace-isolation/achrust-ublk",
+]
+exclude = [
+    "kernel/userspace-isolation/achrust-ebpf-lsm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+authors = ["AchrustOS Contributors"]
+repository = "https://github.com/LocShadowVN/AchrustOS"
+
+[workspace.dependencies]
+achrust-core = { path = "crates/achrust-core" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "compat-1-2"] }
+slint-build = "1"
+thiserror = "2"
+toml = "0.8"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = 3

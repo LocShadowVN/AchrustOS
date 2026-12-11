@@ -1,0 +1,48 @@
+# Maintainer: AchrustOS Contributors
+pkgname=achrust-core-tools
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='AchrustOS Rust + Slint Installer, Transactional Btrfs Updater, Hardware Daemon, Control Center, and Ring 3 Isolation Supervisors'
+arch=(x86_64)
+url='https://github.com/LocShadowVN/AchrustOS'
+license=(GPL-3.0-only)
+depends=(
+  btrfs-progs
+  gcc-libs
+  glibc
+  libglvnd
+  libxkbcommon
+  wayland
+)
+makedepends=(cargo git pkgconf)
+optdepends=(
+  'scx-scheds: Rust sched_ext userspace CPU schedulers'
+  'paru: Rust AUR helper used by achrust-updater'
+  'sudo-rs: memory-safe Rust sudo implementation'
+)
+
+build() {
+  cd "${startdir}/../.."
+  export RUSTUP_TOOLCHAIN=stable
+  cargo build --release --workspace --locked
+}
+
+package() {
+  cd "${startdir}/../.."
+  for bin in achrust-installer achrust-updater achrust-hwd achrust-control scx-achrust achrust-ebpf-guard achrust-ublk; do
+    install -Dm755 "target/release/${bin}" "${pkgdir}/usr/bin/${bin}"
+  done
+
+  for unit in achrust-hwd.service achrust-scx.service achrust-ublk.service achrust-ebpf-guard.service achrust-updater-check.timer achrust-updater-check.service; do
+    install -Dm644 "iso/airootfs/etc/systemd/system/${unit}" \
+      "${pkgdir}/usr/lib/systemd/system/${unit}"
+  done
+
+  for app in achrust-installer.desktop achrust-updater.desktop achrust-control.desktop; do
+    install -Dm644 "iso/airootfs/usr/share/applications/${app}" \
+      "${pkgdir}/usr/share/applications/${app}"
+  done
+
+  install -Dm755 iso/airootfs/usr/local/bin/achrust-rust-userland-check \
+    "${pkgdir}/usr/bin/achrust-rust-userland-check"
+}

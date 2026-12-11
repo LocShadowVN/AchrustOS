@@ -1,0 +1,11 @@
+[package]
+name = "scx-achrust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AchrustOS Ring 3 Rust sched_ext CPU scheduler supervisor with safe EEVDF fallback"
+
+[dependencies]
+achrust-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true

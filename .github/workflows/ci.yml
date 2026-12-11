@@ -1,0 +1,93 @@
+name: CI — Rust Workspace, Scripts & KDE Theme
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-workspace:
+    name: Rust Build, Clippy, Tests & Dry-Run Smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Slint Wayland/X11 system headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libfreetype-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libgl1-mesa-dev libwayland-dev
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Run Clippy across workspace
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace unit & integration tests
+        run: cargo test --workspace --locked
+
+      - name: Run safe dry-run CLI smoke tests
+        run: |
+          cargo run -q -p achrust-hw -- status
+          cargo run -q -p achrust-installer -- --headless --dry-run true --disk /dev/vda --hostname achrust --username dev >/dev/null
+          cargo run -q -p achrust-updater -- --dry-run true upgrade >/dev/null
+          cargo run -q -p achrust-control -- --headless
+          cargo run -q -p scx-achrust -- status
+          cargo run -q -p achrust-ebpf-guard -- audit
+          cargo run -q -p achrust-ebpf-guard -- compile-policy >/dev/null
+          cargo run -q -p achrust-ebpf-guard -- simulate --path /.snapshots/pre-1 --write true --uid 1000
+          cargo run -q -p achrust-ublk -- probe
+          cargo run -q -p achrust-ublk -- bench --size-mib 4 --ops 64 --verify-integrity true
+
+  scripts-pkgbuilds-and-theme:
+    name: Shell Scripts, PKGBUILDs, Theme Assets & License
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify GPL-3.0 LICENSE exists
+        run: grep -q "GNU GENERAL PUBLIC LICENSE" LICENSE && grep -q "Version 3" LICENSE
+
+      - name: Syntax-check shell scripts & PKGBUILDs
+        run: |
+          bash -n scripts/build-iso.sh scripts/test-qemu.sh scripts/smoke-test-qemu.sh scripts/check-all.sh
+          bash -n iso/profiledef.sh iso/airootfs/usr/local/bin/achrust-rust-userland-check
+          bash -n kernel/linux-achrust/PKGBUILD packaging/achrust-core-tools/PKGBUILD packaging/achrust-kde-theme/PKGBUILD
+
+      - name: Validate KDE Plasma 6 metadata JSON & SVG assets
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, xml.etree.ElementTree as ET
+
+          for p in [
+              "iso/airootfs/usr/share/plasma/look-and-feel/org.achrustos.obsidian.desktop/metadata.json",
+              "iso/airootfs/usr/share/wallpapers/AchrustObsidian/metadata.json",
+          ]:
+              data = json.loads(pathlib.Path(p).read_text())
+              assert "KPlugin" in data, f"Missing KPlugin in {p}"
+              print(f"JSON OK: {p}")
+
+          for svg in [
+              "iso/airootfs/usr/share/wallpapers/AchrustObsidian/contents/images/3840x2160.svg",
+              "iso/airootfs/usr/share/Kvantum/AchrustObsidian/AchrustObsidian.svg",
+          ]:
+              ET.parse(svg)
+              print(f"SVG OK: {svg}")
+
+          qml = pathlib.Path("iso/airootfs/usr/share/sddm/themes/achrust/Main.qml").read_text()
+          assert "sddm.login(" in qml and "import QtQuick" in qml
+          print("SDDM QML OK")
+          PY

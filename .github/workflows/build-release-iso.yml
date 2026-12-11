@@ -1,0 +1,110 @@
+name: Build & Release — linux-achrust, Packages, Arch ISO & QEMU Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_kernel:
+        description: "Also compile linux-achrust kernel + achrust_guard.ko (longer run)"
+        required: false
+        default: false
+        type: boolean
+      run_qemu_smoke:
+        description: "Boot generated ISO in headless QEMU UEFI to verify live boot"
+        required: false
+        default: true
+        type: boolean
+  push:
+    tags:
+      - "v*"
+  schedule:
+    # Weekly Sunday 03:00 UTC reproducible ISO build check
+    - cron: "0 3 * * 0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-packages-and-iso:
+    name: Build Arch Packages, Live ISO & QEMU Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free runner disk space for Archiso & Kernel build
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Build AchrustOS Rust release binaries, KDE theme package & Arch ISO inside Arch container
+        env:
+          BUILD_KERNEL: ${{ inputs.build_kernel || startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          mkdir -p out pkg-out
+          docker run --rm --privileged \
+            -e BUILD_KERNEL="${BUILD_KERNEL}" \
+            -v "${PWD}:/workspace" \
+            archlinux:latest \
+            bash -euo pipefail -c '
+              pacman-key --init
+              pacman -Syu --noconfirm archiso base-devel rust cargo git pkgconf \
+                libxkbcommon wayland libglvnd fontconfig freetype2
+
+              # Build non-root builder user for makepkg
+              useradd -m builder
+              chown -R builder:builder /workspace
+
+              echo "==> Building achrust-core-tools release binaries..."
+              su - builder -c "cd /workspace && cargo build --workspace --release --locked"
+
+              echo "==> Staging AchrustOS binaries into iso/airootfs/usr/local/bin..."
+              install -d /workspace/iso/airootfs/usr/local/bin
+              for bin in achrust-installer achrust-updater achrust-hwd achrust-control scx-achrust achrust-ebpf-guard achrust-ublk; do
+                install -Dm755 "/workspace/target/release/${bin}" "/workspace/iso/airootfs/usr/local/bin/${bin}"
+              done
+
+              echo "==> Building Arch packages (achrust-core-tools & achrust-kde-theme)..."
+              su - builder -c "cd /workspace/packaging/achrust-core-tools && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/achrust-kde-theme && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+
+              if [[ "${BUILD_KERNEL}" == "true" ]]; then
+                echo "==> Installing Rust-for-Linux kernel build dependencies..."
+                pacman -S --noconfirm bc bindgen clang cpio libelf lld llvm pahole perl python rust-src xz
+                su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              fi
+
+              echo "==> Building bootable AchrustOS ISO via mkarchiso..."
+              rm -rf /workspace/work
+              mkarchiso -v -w /workspace/work -o /workspace/out /workspace/iso
+              cd /workspace/out
+              sha256sum *.iso > SHA256SUMS
+              ls -lh /workspace/out /workspace/pkg-out
+            '
+
+      - name: Run headless QEMU UEFI boot smoke test
+        if: ${{ inputs.run_qemu_smoke != false }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+          chmod +x scripts/smoke-test-qemu.sh
+          ./scripts/smoke-test-qemu.sh
+
+      - name: Upload ISO, SHA256SUMS & Arch Packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: achrustos-iso-and-packages
+          path: |
+            out/*.iso
+            out/SHA256SUMS
+            pkg-out/*.pkg.tar.*
+          retention-days: 14
+
+      - name: Publish GitHub Release on version tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            out/*.iso
+            out/SHA256SUMS
+            pkg-out/*.pkg.tar.*

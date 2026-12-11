@@ -1,0 +1,45 @@
+# AchrustOS Obsidian + Rust Amber & Cyber Cyan Alacritty Config
+
+[window]
+opacity = 0.94
+blur = true
+padding = { x = 12, y = 10 }
+decorations_theme_variant = "Dark"
+
+[font]
+normal = { family = "JetBrainsMono Nerd Font", style = "Regular" }
+bold = { family = "JetBrainsMono Nerd Font", style = "Bold" }
+italic = { family = "JetBrainsMono Nerd Font", style = "Italic" }
+size = 11.0
+
+[colors.primary]
+background = "#0F1117"
+foreground = "#F1F5F9"
+
+[colors.cursor]
+text = "#0F1117"
+cursor = "#E85D2A"
+
+[colors.selection]
+text = "#FFFFFF"
+background = "#E85D2A"
+
+[colors.normal]
+black = "#161B26"
+red = "#EF4444"
+green = "#22C55E"
+yellow = "#F59E0B"
+blue = "#38BDF8"
+magenta = "#C084FC"
+cyan = "#22D3EE"
+white = "#CBD5E1"
+
+[colors.bright]
+black = "#475569"
+red = "#F87171"
+green = "#4ADE80"
+yellow = "#FBBF24"
+blue = "#7DD3FC"
+magenta = "#D8B4FE"
+cyan = "#67E8F9"
+white = "#F8FAFC"

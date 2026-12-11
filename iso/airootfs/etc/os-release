@@ -1,0 +1,8 @@
+NAME="AchrustOS"
+PRETTY_NAME="AchrustOS (Arch + Hybrid Rust Isolation + Btrfs)"
+ID=achrustos
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;232;93;42"
+HOME_URL="https://github.com/achrustos/AchrustOS"
+LOGO=achrustos

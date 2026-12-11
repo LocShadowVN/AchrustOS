@@ -1,0 +1,54 @@
+name: eBPF LSM — Aya bpfel-unknown-none Build & ELF Verify
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kernel/userspace-isolation/achrust-ebpf-common/**"
+      - "kernel/userspace-isolation/achrust-ebpf-lsm/**"
+      - "kernel/userspace-isolation/achrust-ebpf-guard/**"
+      - ".github/workflows/ebpf-lsm.yml"
+  pull_request:
+    paths:
+      - "kernel/userspace-isolation/achrust-ebpf-common/**"
+      - "kernel/userspace-isolation/achrust-ebpf-lsm/**"
+      - "kernel/userspace-isolation/achrust-ebpf-guard/**"
+  workflow_dispatch:
+
+jobs:
+  build-and-verify-ebpf:
+    name: Build Aya eBPF LSM ELF & Verify EM_BPF Sections
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM toolchain for bpf-linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm clang lld pkg-config
+
+      - name: Setup Rust stable & nightly (with rust-src)
+        run: |
+          rustup toolchain install nightly --component rust-src
+          rustup toolchain install stable
+
+      - name: Install bpf-linker
+        run: cargo install --locked bpf-linker
+
+      - name: Build achrust-ebpf-lsm for bpfel-unknown-none
+        working-directory: kernel/userspace-isolation/achrust-ebpf-lsm
+        run: |
+          cargo +nightly build --release --target=bpfel-unknown-none -Z build-std=core
+          llvm-objdump -h target/bpfel-unknown-none/release/achrust-ebpf-lsm
+
+      - name: Verify compiled BPF ELF using achrust-ebpf-guard
+        run: |
+          cargo run -p achrust-ebpf-guard -- verify-elf \
+            kernel/userspace-isolation/achrust-ebpf-lsm/target/bpfel-unknown-none/release/achrust-ebpf-lsm
+
+      - name: Upload compiled Aya eBPF LSM object
+        uses: actions/upload-artifact@v4
+        with:
+          name: achrust-ebpf-lsm-bpfel
+          path: kernel/userspace-isolation/achrust-ebpf-lsm/target/bpfel-unknown-none/release/achrust-ebpf-lsm
+          retention-days: 14

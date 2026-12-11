@@ -1,0 +1,106 @@
+# Maintainer: AchrustOS Contributors
+pkgbase=linux-achrust
+pkgname=("$pkgbase" "$pkgbase-headers")
+pkgver=6.12.10
+pkgrel=1
+pkgdesc='AchrustOS Hybrid Rust Linux Kernel (CONFIG_RUST=y, sched_ext, ublk, BPF LSM, Btrfs)'
+url='https://github.com/LocShadowVN/AchrustOS'
+arch=(x86_64)
+# Linux kernel upstream license (GPL-2.0-only); AchrustOS userspace is GPL-3.0-only
+license=(GPL-2.0-only)
+makedepends=(
+  bc
+  bindgen
+  clang
+  cpio
+  gettext
+  libelf
+  lld
+  llvm
+  pahole
+  perl
+  python
+  rust
+  rust-src
+  tar
+  xz
+)
+options=('!debug' '!strip')
+source=(
+  "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${pkgver}.tar.xz"
+  "config.fragment"
+)
+sha256sums=(
+  'SKIP'
+  'SKIP'
+)
+
+export KBUILD_BUILD_HOST=achrustos
+export KBUILD_BUILD_USER=achrust-builder
+export LLVM=1
+
+prepare() {
+  cd "linux-${pkgver}"
+  msg2 "Verifying Rust-for-Linux toolchain availability..."
+  make LLVM=1 rustavailable
+
+  msg2 "Generating base x86_64 defconfig + AchrustOS hybrid isolation fragment..."
+  if [[ -f /proc/config.gz ]]; then
+    zcat /proc/config.gz > .config
+  else
+    make LLVM=1 defconfig
+  fi
+  ./scripts/kconfig/merge_config.sh -m .config "${srcdir}/config.fragment"
+  make LLVM=1 olddefconfig
+}
+
+build() {
+  cd "linux-${pkgver}"
+  local march="${ACHRUST_MARCH:-x86-64-v3}"
+  msg2 "Building ${pkgbase} with LLVM=1, ThinLTO, CONFIG_RUST=y (march=${march})..."
+  make LLVM=1 KCFLAGS="-march=${march}" -j"$(nproc)" all
+}
+
+package_linux-achrust() {
+  pkgdesc="${pkgdesc}"
+  depends=(coreutils initramfs kmod)
+  optdepends=(
+    'scx-scheds: Rust sched_ext userspace CPU schedulers'
+    'btrfs-progs: Btrfs filesystem & snapshot utilities'
+    'linux-firmware: firmware blobs for hardware devices'
+  )
+  provides=(VIRTUALBOX-GUEST-MODULES WIREGUARD-MODULE KSMBD-MODULE)
+
+  cd "linux-${pkgver}"
+  local kernver
+  kernver="$(<include/config/kernel.release)"
+  local modulesdir="${pkgdir}/usr/lib/modules/${kernver}"
+
+  install -Dm644 "$(make -s LLVM=1 image_name)" "${modulesdir}/vmlinuz"
+  echo "${pkgbase}" | install -Dm644 /dev/stdin "${modulesdir}/pkgbase"
+
+  ZSTD_CLEVEL=19 make LLVM=1 INSTALL_MOD_PATH="${pkgdir}/usr" INSTALL_MOD_STRIP=1 \
+    DEPMOD=/doesnt/exist modules_install
+
+  rm -f "${modulesdir}/build"
+}
+
+package_linux-achrust-headers() {
+  pkgdesc="Headers, Rust metadata, and Kbuild scripts for building out-of-tree Rust modules for ${pkgbase}"
+  depends=(pahole rust rust-src bindgen clang lld llvm)
+
+  cd "linux-${pkgver}"
+  local kernver
+  kernver="$(<include/config/kernel.release)"
+  local builddir="${pkgdir}/usr/lib/modules/${kernver}/build"
+
+  install -Dt "${builddir}" -m644 .config Makefile Module.symvers System.map vmlinux
+  install -Dt "${builddir}/kernel" -m644 kernel/Makefile
+  install -Dt "${builddir}/arch/x86" -m644 arch/x86/Makefile
+  cp -t "${builddir}" -a scripts rust
+  cp -t "${builddir}/arch/x86" -a arch/x86/include
+  cp -t "${builddir}" -a include
+
+  mkdir -p "${pkgdir}/usr/src"
+  ln -sr "${builddir}" "${pkgdir}/usr/src/${pkgbase}"
+}

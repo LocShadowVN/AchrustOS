@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=AchrustOS Obsidian
+Description=Minimal obsidian + Rust Amber boot splash & LUKS2 unlock prompt for AchrustOS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/achrust
+ScriptFile=/usr/share/plymouth/themes/achrust/achrust.script

@@ -1,0 +1,17 @@
+[Unit]
+Description=AchrustOS Ring 3 Crash-Isolated ublk Rust Block Driver
+After=systemd-modules-load.service local-fs.target
+ConditionPathExists=/dev/ublk-control
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/achrust-ublk probe
+Restart=on-failure
+RestartSec=2
+CapabilityBoundingSet=CAP_SYS_ADMIN
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,33 @@
+# AchrustOS Rust Starship Prompt (Obsidian + Rust Amber & Cyber Cyan)
+format = """
+[╭─](fg:#2A3347)$os$username$directory$git_branch$git_status$rust$cmd_duration
+[╰─](fg:#2A3347)$character"""
+
+[os]
+disabled = false
+format = "[$symbol ](fg:#E85D2A bold)"
+
+[os.symbols]
+Arch = "󰣇"
+Linux = ""
+
+[username]
+show_always = false
+format = "[$user](fg:#E85D2A bold) "
+
+[directory]
+style = "fg:#38BDF8 bold"
+truncation_length = 3
+truncation_symbol = "…/"
+
+[git_branch]
+style = "fg:#22C55E bold"
+format = "[$symbol$branch]($style) "
+
+[rust]
+symbol = " "
+style = "fg:#E85D2A bold"
+
+[character]
+success_symbol = "[❯](fg:#E85D2A bold)"
+error_symbol = "[❯](fg:#EF4444 bold)"

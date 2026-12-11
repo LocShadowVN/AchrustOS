@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "maintainers@achrustos.org",
+                "Name": "AchrustOS Contributors"
+            }
+        ],
+        "Category": "Global Themes",
+        "Description": "AchrustOS Obsidian + Rust Amber & Cyber Cyan Global Theme for KDE Plasma 6",
+        "Id": "org.achrustos.obsidian.desktop",
+        "License": "GPL-3.0-only",
+        "Name": "Achrust Obsidian",
+        "Version": "0.1.0",
+        "Website": "https://github.com/LocShadowVN/AchrustOS"
+    },
+    "X-Plasma-APIVersion": "2"
+}
