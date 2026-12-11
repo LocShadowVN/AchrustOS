@@ -19,13 +19,11 @@ use achrust_ebpf_common::{
     PREFIX_PROTECT_WRITE,
 };
 use aya_ebpf::{
-    helpers::{
-        bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_get_current_uid_gid,
-        bpf_probe_read_kernel_str_bytes,
-    },
+    helpers::bpf_probe_read_kernel_str_bytes,
     macros::{lsm, map},
     maps::{Array, PerCpuArray, RingBuf},
     programs::LsmContext,
+    EbpfContext,
 };
 
 const EPERM: i32 = -1;
@@ -42,20 +40,20 @@ struct PathScratch {
 }
 
 /// Global policy flags pushed from `achrust-ebpf-guard`.
-#[map(name = "POLICY_CONFIG")]
+#[map]
 static POLICY_CONFIG: Array<PolicyConfig> = Array::with_max_entries(1, 0);
 
 /// Protected path prefix table (`/.snapshots`, `/boot/limine.conf`, `/etc/sudoers`, ...).
-#[map(name = "PROTECTED_PREFIXES")]
+#[map]
 static PROTECTED_PREFIXES: Array<ProtectedPrefix> =
     Array::with_max_entries(MAX_PROTECTED_PREFIXES as u32, 0);
 
 /// Per-CPU scratch space for path inspection.
-#[map(name = "PATH_SCRATCH")]
+#[map]
 static PATH_SCRATCH: PerCpuArray<PathScratch> = PerCpuArray::with_max_entries(1, 0);
 
 /// Structured security audit events streamed to `achrust-ebpf-guard` in Ring 3.
-#[map(name = "AUDIT_EVENTS")]
+#[map]
 static AUDIT_EVENTS: RingBuf = RingBuf::with_byte_size(256 * 1024, 0);
 
 /// Protects immutable paths from unauthorized write/truncate opens.
@@ -81,6 +79,7 @@ fn try_file_open(ctx: LsmContext) -> Result<i32, i64> {
 
     let path_ptr: *const u8 = unsafe { ctx.arg::<*const u8>(0) };
     evaluate_path_access(
+        &ctx,
         &cfg,
         path_ptr,
         LsmHookKind::FileOpen,
@@ -105,6 +104,7 @@ fn try_inode_unlink(ctx: LsmContext) -> Result<i32, i64> {
 
     let dentry_name_ptr: *const u8 = unsafe { ctx.arg::<*const u8>(1) };
     evaluate_path_access(
+        &ctx,
         &cfg,
         dentry_name_ptr,
         LsmHookKind::InodeUnlink,
@@ -130,8 +130,8 @@ fn try_kernel_module_request(ctx: LsmContext) -> Result<i32, i64> {
         return Ok(0);
     }
 
-    let uid = bpf_get_current_uid_gid() as u32;
-    let pid = (bpf_get_current_pid_tgid() >> 32) as u32;
+    let uid = ctx.uid();
+    let pid = ctx.pid();
     let kmod_name_ptr: *const u8 = unsafe { ctx.arg::<*const u8>(0) };
 
     let mut sample = [0u8; MAX_AUDIT_PATH_LEN];
@@ -140,6 +140,7 @@ fn try_kernel_module_request(ctx: LsmContext) -> Result<i32, i64> {
     // Always allow trusted updater / root boot-time module setup unless strict non-root request
     let denied = uid != 0 || (cfg.trusted_updater_pid != 0 && pid != cfg.trusted_updater_pid);
     emit_audit_event(
+        &ctx,
         pid,
         uid,
         LsmHookKind::KernelModuleRequest,
@@ -187,9 +188,10 @@ fn try_bprm_check(ctx: LsmContext) -> Result<i32, i64> {
         || (read_slice.len() >= 9 && &read_slice[..9] == b"/dev/shm/");
 
     if suspicious {
-        let pid = (bpf_get_current_pid_tgid() >> 32) as u32;
-        let uid = bpf_get_current_uid_gid() as u32;
+        let pid = ctx.pid();
+        let uid = ctx.uid();
         emit_audit_event(
+            &ctx,
             pid,
             uid,
             LsmHookKind::BprmCheckSecurity,
@@ -205,6 +207,7 @@ fn try_bprm_check(ctx: LsmContext) -> Result<i32, i64> {
 }
 
 fn evaluate_path_access(
+    ctx: &LsmContext,
     cfg: &PolicyConfig,
     path_ptr: *const u8,
     hook: LsmHookKind,
@@ -243,8 +246,8 @@ fn evaluate_path_access(
         return Ok(0);
     };
 
-    let pid = (bpf_get_current_pid_tgid() >> 32) as u32;
-    let uid = bpf_get_current_uid_gid() as u32;
+    let pid = ctx.pid();
+    let uid = ctx.uid();
 
     // Allow the authenticated AchrustOS transactional updater PID when explicitly authorized
     if (rule.flags & PREFIX_ALLOW_ROOT_UPDATER) != 0
@@ -256,7 +259,7 @@ fn evaluate_path_access(
     }
 
     let deny = cfg.is_enforcing();
-    emit_audit_event(pid, uid, hook, deny, rule.hash, buf);
+    emit_audit_event(ctx, pid, uid, hook, deny, rule.hash, buf);
 
     if deny {
         Ok(EPERM)
@@ -266,6 +269,7 @@ fn evaluate_path_access(
 }
 
 fn emit_audit_event(
+    ctx: &LsmContext,
     pid: u32,
     uid: u32,
     hook: LsmHookKind,
@@ -280,7 +284,7 @@ fn emit_audit_event(
         ev.hook = hook as u32;
         ev.denied = u32::from(denied);
         ev.matched_hash = matched_hash;
-        if let Ok(comm) = bpf_get_current_comm() {
+        if let Ok(comm) = ctx.command() {
             ev.comm = comm;
         }
         ev.path_sample = *path_sample;

@@ -294,7 +294,7 @@ pub fn inspect_bpf_elf(bytes: &[u8]) -> Result<BpfElfInspection> {
                             .map(|p| name_off + p)
                             .unwrap_or(strtab.len());
                         if let Ok(sec_name) = std::str::from_utf8(&strtab[name_off..end]) {
-                            if sec_name.starts_with("lsm/") {
+                            if sec_name == "lsm" || sec_name.starts_with("lsm/") {
                                 lsm_sections.push(sec_name.to_string());
                             } else if sec_name == "maps" || sec_name == ".maps" {
                                 has_maps_section = true;

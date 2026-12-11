@@ -32,8 +32,10 @@ jobs:
           rustup toolchain install nightly --component rust-src
           rustup toolchain install stable
 
-      - name: Install bpf-linker
-        run: cargo install --locked bpf-linker
+      - name: Install prebuilt bpf-linker (avoids host -lLLVM mismatch)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: bpf-linker
 
       - name: Build achrust-ebpf-lsm for bpfel-unknown-none
         working-directory: kernel/userspace-isolation/achrust-ebpf-lsm
