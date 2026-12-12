@@ -1,0 +1,76 @@
+# Maintainer: ZenithOS Contributors
+pkgname=zenith-kde-theme
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='ZenithOS Obsidian + Rust Amber/Cyan KDE Plasma 6 Global Theme, Kvantum, SDDM, Plymouth & Wallpaper'
+arch=(any)
+url='https://github.com/LocShadowVN/ZenithOS'
+license=(GPL-3.0-only)
+depends=(
+  breeze
+  kvantum
+  plymouth
+  sddm
+)
+optdepends=(
+  'inter-font: primary UI typeface'
+  'ttf-jetbrains-mono-nerd: terminal & telemetry monospace font'
+  'alacritty: GPU-accelerated Rust terminal'
+  'starship: Rust shell prompt'
+)
+
+package() {
+  local root="${startdir}/../.."
+  local ai="${root}/iso/airootfs"
+
+  install -Dm644 "${ai}/usr/share/color-schemes/ZenithObsidian.colors" \
+    "${pkgdir}/usr/share/color-schemes/ZenithObsidian.colors"
+
+  install -Dm644 "${ai}/usr/share/plasma/look-and-feel/org.zenithos.obsidian.desktop/metadata.json" \
+    "${pkgdir}/usr/share/plasma/look-and-feel/org.zenithos.obsidian.desktop/metadata.json"
+  install -Dm644 "${ai}/usr/share/plasma/look-and-feel/org.zenithos.obsidian.desktop/contents/defaults" \
+    "${pkgdir}/usr/share/plasma/look-and-feel/org.zenithos.obsidian.desktop/contents/defaults"
+  install -Dm644 "${ai}/usr/share/plasma/look-and-feel/org.zenithos.obsidian.desktop/contents/layouts/org.kde.plasma.desktop-layout.js" \
+    "${pkgdir}/usr/share/plasma/look-and-feel/org.zenithos.obsidian.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
+
+  install -Dm644 "${ai}/usr/share/wallpapers/ZenithObsidian/metadata.json" \
+    "${pkgdir}/usr/share/wallpapers/ZenithObsidian/metadata.json"
+  install -Dm644 "${ai}/usr/share/wallpapers/ZenithObsidian/contents/images/3840x2160.svg" \
+    "${pkgdir}/usr/share/wallpapers/ZenithObsidian/contents/images/3840x2160.svg"
+
+  install -Dm644 "${ai}/usr/share/pixmaps/zenithos-logo.svg" \
+    "${pkgdir}/usr/share/pixmaps/zenithos-logo.svg"
+  install -Dm644 "${ai}/usr/share/icons/hicolor/scalable/apps/zenithos.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/zenithos.svg"
+  install -Dm644 "${ai}/usr/share/icons/hicolor/scalable/apps/distributor-logo-zenithos.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/distributor-logo-zenithos.svg"
+
+  install -Dm644 "${ai}/usr/share/Kvantum/ZenithObsidian/ZenithObsidian.kvconfig" \
+    "${pkgdir}/usr/share/Kvantum/ZenithObsidian/ZenithObsidian.kvconfig"
+  install -Dm644 "${ai}/usr/share/Kvantum/ZenithObsidian/ZenithObsidian.svg" \
+    "${pkgdir}/usr/share/Kvantum/ZenithObsidian/ZenithObsidian.svg"
+
+  install -Dm644 "${ai}/usr/share/sddm/themes/zenith/metadata.desktop" \
+    "${pkgdir}/usr/share/sddm/themes/zenith/metadata.desktop"
+  install -Dm644 "${ai}/usr/share/sddm/themes/zenith/theme.conf" \
+    "${pkgdir}/usr/share/sddm/themes/zenith/theme.conf"
+  install -Dm644 "${ai}/usr/share/sddm/themes/zenith/Main.qml" \
+    "${pkgdir}/usr/share/sddm/themes/zenith/Main.qml"
+  install -Dm644 "${ai}/etc/sddm.conf.d/10-zenith.conf" \
+    "${pkgdir}/etc/sddm.conf.d/10-zenith.conf"
+
+  install -Dm644 "${ai}/usr/share/plymouth/themes/zenith/zenith.plymouth" \
+    "${pkgdir}/usr/share/plymouth/themes/zenith/zenith.plymouth"
+  install -Dm644 "${ai}/usr/share/plymouth/themes/zenith/zenith.script" \
+    "${pkgdir}/usr/share/plymouth/themes/zenith/zenith.script"
+  install -Dm644 "${ai}/etc/plymouth/plymouthd.conf" \
+    "${pkgdir}/etc/plymouth/plymouthd.conf"
+
+  install -Dm644 "${ai}/etc/skel/.config/kdeglobals" "${pkgdir}/etc/skel/.config/kdeglobals"
+  install -Dm644 "${ai}/etc/skel/.config/kwinrc" "${pkgdir}/etc/skel/.config/kwinrc"
+  install -Dm644 "${ai}/etc/skel/.config/plasmarc" "${pkgdir}/etc/skel/.config/plasmarc"
+  install -Dm644 "${ai}/etc/skel/.config/Kvantum/kvantum.kvconfig" "${pkgdir}/etc/skel/.config/Kvantum/kvantum.kvconfig"
+  install -Dm644 "${ai}/etc/skel/.config/alacritty/alacritty.toml" "${pkgdir}/etc/skel/.config/alacritty/alacritty.toml"
+  install -Dm644 "${ai}/etc/skel/.config/starship.toml" "${pkgdir}/etc/skel/.config/starship.toml"
+  install -Dm644 "${ai}/etc/skel/.bashrc" "${pkgdir}/etc/skel/.bashrc"
+}

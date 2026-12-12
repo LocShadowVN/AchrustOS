@@ -1,0 +1,15 @@
+# Maintainer: ZenithOS Contributors
+pkgname=zenith-mirrorlist
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='ZenithOS official Pacman mirrorlist for rolling system tools, themes, and kernels'
+arch=(any)
+url='https://github.com/LocShadowVN/ZenithOS'
+license=(GPL-3.0-only)
+backup=('etc/pacman.d/zenith-mirrorlist')
+source=('zenith-mirrorlist')
+sha256sums=('SKIP')
+
+package() {
+  install -Dm644 "${srcdir}/zenith-mirrorlist" "${pkgdir}/etc/pacman.d/zenith-mirrorlist"
+}

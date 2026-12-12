@@ -1,0 +1,56 @@
+# Maintainer: ZenithOS Contributors
+pkgname=zenith-core-tools
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='ZenithOS Rust + Slint Installer, Transactional Btrfs Updater, Hardware Daemon, Control Center, and Ring 3 Isolation Supervisors'
+arch=(x86_64)
+url='https://github.com/LocShadowVN/ZenithOS'
+license=(GPL-3.0-only)
+depends=(
+  btrfs-progs
+  gcc-libs
+  glibc
+  libglvnd
+  libxkbcommon
+  wayland
+)
+makedepends=(cargo git pkgconf)
+optdepends=(
+  'scx-scheds: Rust sched_ext userspace CPU schedulers'
+  'paru: Rust AUR helper used by zenith-updater'
+  'sudo-rs: memory-safe Rust sudo implementation'
+)
+
+build() {
+  cd "${startdir}/../.."
+  export RUSTUP_TOOLCHAIN=stable
+  cargo build --release --workspace --locked
+}
+
+package() {
+  cd "${startdir}/../.."
+  for bin in zenith-installer zenith-updater zenith-hwd zenith-control zenith-welcome scx-zenith zenith-ebpf-guard zenith-ublk; do
+    install -Dm755 "target/release/${bin}" "${pkgdir}/usr/bin/${bin}"
+  done
+
+  if [[ -f "iso/airootfs/usr/lib/zenith/ebpf/zenith-ebpf-lsm" ]]; then
+    install -Dm644 "iso/airootfs/usr/lib/zenith/ebpf/zenith-ebpf-lsm" \
+      "${pkgdir}/usr/lib/zenith/ebpf/zenith-ebpf-lsm"
+  fi
+
+  for unit in zenith-hwd.service zenith-scx.service zenith-ublk.service zenith-ebpf-guard.service zenith-updater-check.timer zenith-updater-check.service; do
+    install -Dm644 "iso/airootfs/etc/systemd/system/${unit}" \
+      "${pkgdir}/usr/lib/systemd/system/${unit}"
+  done
+
+  for app in zenith-installer.desktop zenith-updater.desktop zenith-control.desktop zenith-welcome.desktop; do
+    install -Dm644 "iso/airootfs/usr/share/applications/${app}" \
+      "${pkgdir}/usr/share/applications/${app}"
+  done
+
+  install -Dm644 "iso/airootfs/etc/skel/.config/autostart/zenith-welcome.desktop" \
+    "${pkgdir}/etc/skel/.config/autostart/zenith-welcome.desktop"
+
+  install -Dm755 iso/airootfs/usr/local/bin/zenith-rust-userland-check \
+    "${pkgdir}/usr/bin/zenith-rust-userland-check"
+}

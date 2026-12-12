@@ -1,0 +1,12 @@
+[Unit]
+Description=ZenithOS Live KDE Plasma 6 Session Provisioner
+After=systemd-sysusers.service local-fs.target
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/zenith-live-init
+
+[Install]
+WantedBy=multi-user.target

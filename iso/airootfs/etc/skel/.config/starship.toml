@@ -1,4 +1,4 @@
-# AchrustOS Rust Starship Prompt (Obsidian + Rust Amber & Cyber Cyan)
+# ZenithOS Rust Starship Prompt (Obsidian + Rust Amber & Cyber Cyan)
 format = """
 [╭─](fg:#2A3347)$os$username$directory$git_branch$git_status$rust$cmd_duration
 [╰─](fg:#2A3347)$character"""

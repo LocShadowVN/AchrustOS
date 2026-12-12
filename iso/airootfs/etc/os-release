@@ -1,8 +1,8 @@
-NAME="AchrustOS"
-PRETTY_NAME="AchrustOS (Arch + Hybrid Rust Isolation + Btrfs)"
-ID=achrustos
+NAME="ZenithOS"
+PRETTY_NAME="ZenithOS (Arch + Hybrid Rust Isolation + Btrfs)"
+ID=zenithos
 ID_LIKE=arch
 BUILD_ID=rolling
 ANSI_COLOR="38;2;232;93;42"
-HOME_URL="https://github.com/LocShadowVN/AchrustOS"
-LOGO=achrustos
+HOME_URL="https://github.com/LocShadowVN/ZenithOS"
+LOGO=zenithos

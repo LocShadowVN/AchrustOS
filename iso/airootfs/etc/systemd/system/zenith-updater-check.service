@@ -1,0 +1,7 @@
+[Unit]
+Description=Check ZenithOS Arch updates & Btrfs snapshot health
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/zenith-updater check

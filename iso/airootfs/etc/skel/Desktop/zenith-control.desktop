@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ZenithOS Control Center
+Comment=Hybrid Rust Kernel Isolation Telemetry, sched_ext & Hardware Profiles
+Exec=/usr/bin/zenith-control
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;

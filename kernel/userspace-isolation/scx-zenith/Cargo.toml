@@ -1,0 +1,11 @@
+[package]
+name = "scx-zenith"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ZenithOS Ring 3 Rust sched_ext CPU scheduler supervisor with safe EEVDF fallback"
+
+[dependencies]
+zenith-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true

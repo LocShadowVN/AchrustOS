@@ -1,30 +1,30 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/achrust-core",
-    "crates/achrust-installer",
-    "crates/achrust-updater",
-    "crates/achrust-hw",
-    "crates/achrust-control",
-    "crates/achrust-welcome",
-    "kernel/userspace-isolation/scx-achrust",
-    "kernel/userspace-isolation/achrust-ebpf-common",
-    "kernel/userspace-isolation/achrust-ebpf-guard",
-    "kernel/userspace-isolation/achrust-ublk",
+    "crates/zenith-core",
+    "crates/zenith-installer",
+    "crates/zenith-updater",
+    "crates/zenith-hw",
+    "crates/zenith-control",
+    "crates/zenith-welcome",
+    "kernel/userspace-isolation/scx-zenith",
+    "kernel/userspace-isolation/zenith-ebpf-common",
+    "kernel/userspace-isolation/zenith-ebpf-guard",
+    "kernel/userspace-isolation/zenith-ublk",
 ]
 exclude = [
-    "kernel/userspace-isolation/achrust-ebpf-lsm",
+    "kernel/userspace-isolation/zenith-ebpf-lsm",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-only"
-authors = ["AchrustOS Contributors"]
-repository = "https://github.com/LocShadowVN/AchrustOS"
+authors = ["ZenithOS Contributors"]
+repository = "https://github.com/LocShadowVN/ZenithOS"
 
 [workspace.dependencies]
-achrust-core = { path = "crates/achrust-core" }
+zenith-core = { path = "crates/zenith-core" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }

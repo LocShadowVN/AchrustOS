@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "maintainers@zenithos.org",
+                "Name": "ZenithOS Contributors"
+            }
+        ],
+        "Id": "ZenithObsidian",
+        "License": "GPL-3.0-only",
+        "Name": "Zenith Obsidian Rings"
+    }
+}

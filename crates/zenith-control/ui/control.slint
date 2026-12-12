@@ -1,0 +1,188 @@
+import { ScrollView } from "std-widgets.slint";
+
+component ProfileCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> selected;
+    callback clicked();
+
+    height: 76px;
+    border-radius: 12px;
+    background: selected ? #261C18 : (ta.has-hover ? #232B3D : #1E2534);
+    border-width: 1px;
+    border-color: selected ? #E85D2A : #2A3347;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        alignment: center;
+        Text {
+            text: title;
+            color: selected ? #F8FAFC : #E2E8F0;
+            font-size: 14px;
+            font-weight: 700;
+        }
+        Text {
+            text: subtitle;
+            color: #94A3B8;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ControlWindow inherits Window {
+    title: "ZenithOS Control Center — Hardware & Hybrid Rust Isolation";
+    preferred-width: 960px;
+    preferred-height: 620px;
+    background: #0F1117;
+
+    in-out property <string> kernel-label: "linux-zenith";
+    in-out property <int> isolation-score: 0;
+    in-out property <string> selected-profile: "balanced";
+    in-out property <string> hw-summary: "";
+    in-out property <string> isolation-layers-text: "";
+    in-out property <string> profile-preview: "";
+
+    callback select-profile(string);
+    callback refresh-telemetry();
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+
+        // Top hero bar
+        Rectangle {
+            border-radius: 14px;
+            background: #161B26;
+            border-width: 1px;
+            border-color: #2A3347;
+
+            HorizontalLayout {
+                padding: 18px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    Text {
+                        text: "ZenithOS System Control Center";
+                        color: #F1F5F9;
+                        font-size: 21px;
+                        font-weight: 800;
+                    }
+                    Text {
+                        text: "Kernel: " + kernel-label + "  •  KDE Plasma 6  •  Btrfs Root";
+                        color: #94A3B8;
+                        font-size: 12px;
+                    }
+                }
+
+                // Isolation score badge
+                Rectangle {
+                    width: 170px;
+                    border-radius: 12px;
+                    background: #101520;
+                    border-width: 1px;
+                    border-color: isolation-score >= 60 ? #22C55E : #E85D2A;
+                    VerticalLayout {
+                        padding: 10px;
+                        alignment: center;
+                        Text {
+                            text: "RUST ISOLATION";
+                            color: #94A3B8;
+                            font-size: 10px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: isolation-score + "%";
+                            color: isolation-score >= 60 ? #22C55E : #E85D2A;
+                            font-size: 22px;
+                            font-weight: 800;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Performance + sched_ext profile cards
+        HorizontalLayout {
+            spacing: 12px;
+            ProfileCard {
+                horizontal-stretch: 1;
+                title: "Balanced";
+                subtitle: "Auto sched_ext + zram zstd";
+                selected: selected-profile == "balanced";
+                clicked => { selected-profile = "balanced"; select-profile("balanced"); }
+            }
+            ProfileCard {
+                horizontal-stretch: 1;
+                title: "Gaming";
+                subtitle: "scx_lavd --performance + low latency";
+                selected: selected-profile == "gaming";
+                clicked => { selected-profile = "gaming"; select-profile("gaming"); }
+            }
+            ProfileCard {
+                horizontal-stretch: 1;
+                title: "Performance";
+                subtitle: "scx_rusty/bpfland + max throughput";
+                selected: selected-profile == "performance";
+                clicked => { selected-profile = "performance"; select-profile("performance"); }
+            }
+            ProfileCard {
+                horizontal-stretch: 1;
+                title: "Power Saver";
+                subtitle: "scx_lavd --powersave + EPP power";
+                selected: selected-profile == "powersaver";
+                clicked => { selected-profile = "powersaver"; select-profile("powersaver"); }
+            }
+        }
+
+        // Main dashboard split
+        HorizontalLayout {
+            spacing: 16px;
+            vertical-stretch: 1;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 12px;
+                background: #161B26;
+                border-width: 1px;
+                border-color: #2A3347;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    Text { text: "Hybrid Monolithic Mitigation Layers"; color: #E85D2A; font-size: 14px; font-weight: 700; }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        Text { text: isolation-layers-text; color: #CBD5E1; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 12px;
+                background: #161B26;
+                border-width: 1px;
+                border-color: #2A3347;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    Text { text: "Hardware & Active Profile Tuning"; color: #38BDF8; font-size: 14px; font-weight: 700; }
+                    Text { text: hw-summary; color: #E2E8F0; font-size: 12px; wrap: word-wrap; }
+                    Rectangle { height: 1px; background: #2A3347; }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        Text { text: profile-preview; color: #94A3B8; font-size: 11px; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}

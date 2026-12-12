@@ -1,0 +1,16 @@
+[package]
+name = "zenith-hw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ZenithOS Rust hardware optimization & hybrid isolation daemon (zenith-hwd)"
+
+[[bin]]
+name = "zenith-hwd"
+path = "src/main.rs"
+
+[dependencies]
+zenith-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Install AchrustOS
-Comment=Install AchrustOS (Arch + Hybrid Rust + Btrfs + KDE Plasma 6)
-Exec=/usr/bin/achrust-installer
-Icon=system-installer
-Terminal=false
-Categories=System;
-Keywords=install;os;btrfs;luks;

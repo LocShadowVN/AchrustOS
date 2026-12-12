@@ -1,0 +1,9 @@
+post_install() {
+  if [[ -x /usr/bin/pacman-key && -s /usr/share/pacman/keyrings/zenith.gpg ]]; then
+    pacman-key --populate zenith || true
+  fi
+}
+
+post_upgrade() {
+  post_install
+}

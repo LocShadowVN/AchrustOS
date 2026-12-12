@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ZenithOS Transactional Updater
+Comment=Btrfs Snapshot-Before-Update Manager & Rollback Center
+Exec=/usr/bin/zenith-updater --gui
+Icon=system-software-update
+Terminal=false
+Categories=System;PackageManager;

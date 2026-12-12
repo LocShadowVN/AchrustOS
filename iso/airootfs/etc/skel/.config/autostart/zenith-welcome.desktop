@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ZenithOS Welcome
+Comment=First-Boot Setup Wizard
+Exec=/usr/bin/zenith-welcome --autostart
+Icon=distributor-logo
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=KDE;

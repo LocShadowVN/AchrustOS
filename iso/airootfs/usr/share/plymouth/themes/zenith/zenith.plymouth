@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ZenithOS Obsidian
+Description=Minimal obsidian + Rust Amber boot splash & LUKS2 unlock prompt for ZenithOS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/zenith
+ScriptFile=/usr/share/plymouth/themes/zenith/zenith.script

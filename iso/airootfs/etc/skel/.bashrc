@@ -1,4 +1,4 @@
-# AchrustOS Pragmatic Full-Rust Shell Profile
+# ZenithOS Pragmatic Full-Rust Shell Profile
 [[ $- != *i* ]] && return
 
 if command -v eza >/dev/null 2>&1; then

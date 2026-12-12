@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ZenithOS Pragmatic Rust Userland Manager
+# Installs guarded uutils-coreutils symlinks into /usr/lib/zenith/uutils
+# so interactive shells use Rust coreutils while /usr/bin stays 100% Arch/makepkg-safe.
+
+SHIM_DIR="/usr/lib/zenith/uutils"
+SAFE_APPLETS=(
+  cat cp cut date df dirname du echo env head ln ls mkdir mv
+  nproc pwd readlink realpath rm rmdir seq sha256sum sleep sort
+  stat tail tee touch tr uname uniq wc whoami
+)
+
+usage() {
+  echo "Usage: $0 [--status | --enable | --disable]"
+}
+
+status() {
+  echo "=== ZenithOS Pragmatic Rust Userland Audit ==="
+  for bin in sudo-rs ntpd-rs paru eza bat rg fd zoxide starship alacritty uutils-coreutils; do
+    if command -v "$bin" >/dev/null 2>&1; then
+      printf "  [OK] %-18s -> %s\n" "$bin" "$(command -v "$bin")"
+    else
+      printf "  [--] %-18s (not installed)\n" "$bin"
+    fi
+  done
+  if [[ -d "$SHIM_DIR" ]]; then
+    echo "  [OK] Guarded uutils shim active at $SHIM_DIR ($(find "$SHIM_DIR" -maxdepth 1 -type l | wc -l) applets)"
+  else
+    echo "  [--] Guarded uutils shim not enabled"
+  fi
+}
+
+enable_shims() {
+  local uu_bin
+  uu_bin="$(command -v uutils-coreutils || command -v coreutils || true)"
+  if [[ -z "$uu_bin" ]]; then
+    echo "Error: uutils-coreutils binary not found." >&2
+    exit 1
+  fi
+  mkdir -p "$SHIM_DIR"
+  for app in "${SAFE_APPLETS[@]}"; do
+    ln -sf "$uu_bin" "$SHIM_DIR/$app"
+  done
+  echo "Enabled ${#SAFE_APPLETS[@]} guarded uutils-coreutils shims in $SHIM_DIR."
+  echo "Add 'export PATH=\"$SHIM_DIR:\$PATH\"' to interactive shell profile."
+}
+
+disable_shims() {
+  rm -rf "$SHIM_DIR"
+  echo "Removed $SHIM_DIR."
+}
+
+case "${1:---status}" in
+  --status) status ;;
+  --enable) enable_shims ;;
+  --disable) disable_shims ;;
+  *) usage; exit 1 ;;
+esac

@@ -1,0 +1,12 @@
+[package]
+name = "zenith-ublk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ZenithOS Ring 3 crash-isolated Rust userspace block driver implementing Linux ublk UAPI"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -19,100 +19,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
-name = "achrust-control"
-version = "0.1.0"
-dependencies = [
- "achrust-core",
- "anyhow",
- "clap",
- "slint",
- "slint-build",
-]
-
-[[package]]
-name = "achrust-core"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "achrust-ebpf-common"
-version = "0.1.0"
-
-[[package]]
-name = "achrust-ebpf-guard"
-version = "0.1.0"
-dependencies = [
- "achrust-ebpf-common",
- "anyhow",
- "clap",
- "serde",
- "serde_json",
- "toml 0.8.23",
-]
-
-[[package]]
-name = "achrust-hw"
-version = "0.1.0"
-dependencies = [
- "achrust-core",
- "anyhow",
- "clap",
- "serde_json",
-]
-
-[[package]]
-name = "achrust-installer"
-version = "0.1.0"
-dependencies = [
- "achrust-core",
- "anyhow",
- "clap",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
-]
-
-[[package]]
-name = "achrust-ublk"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "achrust-updater"
-version = "0.1.0"
-dependencies = [
- "achrust-core",
- "anyhow",
- "clap",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
-]
-
-[[package]]
-name = "achrust-welcome"
-version = "0.1.0"
-dependencies = [
- "achrust-core",
- "anyhow",
- "clap",
- "serde",
- "slint",
- "slint-build",
-]
-
-[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3734,12 +3640,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "scx-achrust"
+name = "scx-zenith"
 version = "0.1.0"
 dependencies = [
- "achrust-core",
  "anyhow",
  "clap",
+ "zenith-core",
 ]
 
 [[package]]
@@ -5703,6 +5609,100 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2da34e7164b75d803c3197b86e6cf61b874106fbd472c5082575a8bc5fbd0907"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "zenith-control"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "slint",
+ "slint-build",
+ "zenith-core",
+]
+
+[[package]]
+name = "zenith-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "zenith-ebpf-common"
+version = "0.1.0"
+
+[[package]]
+name = "zenith-ebpf-guard"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "toml 0.8.23",
+ "zenith-ebpf-common",
+]
+
+[[package]]
+name = "zenith-hw"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde_json",
+ "zenith-core",
+]
+
+[[package]]
+name = "zenith-installer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "zenith-core",
+]
+
+[[package]]
+name = "zenith-ublk"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "zenith-updater"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "zenith-core",
+]
+
+[[package]]
+name = "zenith-welcome"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "slint",
+ "slint-build",
+ "zenith-core",
 ]
 
 [[package]]

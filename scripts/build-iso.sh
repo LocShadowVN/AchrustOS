@@ -9,10 +9,10 @@ ISO_PROFILE="${ROOT_DIR}/iso"
 mkdir -p "${OUT_DIR}"
 
 stage_binaries() {
-  echo "[1/3] Building AchrustOS Rust release binaries..."
+  echo "[1/3] Building ZenithOS Rust release binaries..."
   (cd "${ROOT_DIR}" && cargo build --workspace --release)
   mkdir -p "${ISO_PROFILE}/airootfs/usr/bin"
-  for bin in achrust-installer achrust-updater achrust-hwd achrust-control achrust-welcome scx-achrust achrust-ebpf-guard achrust-ublk; do
+  for bin in zenith-installer zenith-updater zenith-hwd zenith-control zenith-welcome scx-zenith zenith-ebpf-guard zenith-ublk; do
     cp -f "${ROOT_DIR}/target/release/${bin}" "${ISO_PROFILE}/airootfs/usr/bin/${bin}"
     chmod 755 "${ISO_PROFILE}/airootfs/usr/bin/${bin}"
   done
@@ -52,5 +52,5 @@ else
   exit 1
 fi
 
-echo "[3/3] AchrustOS ISO ready in ${OUT_DIR}:"
+echo "[3/3] ZenithOS ISO ready in ${OUT_DIR}:"
 ls -lh "${OUT_DIR}"/*.iso

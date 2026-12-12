@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=AchrustOS Transactional Updater
-Comment=Btrfs Snapshot-Before-Update Manager & Rollback Center
-Exec=/usr/bin/achrust-updater --gui
-Icon=system-software-update
-Terminal=false
-Categories=System;PackageManager;
-Keywords=update;pacman;btrfs;snapshot;rollback;

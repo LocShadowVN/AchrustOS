@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="zBg" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#1C2436"/>
+      <stop offset="65%" stop-color="#121722"/>
+      <stop offset="100%" stop-color="#0B0E14"/>
+    </radialGradient>
+    <linearGradient id="zAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7A45"/>
+      <stop offset="50%" stop-color="#E85D2A"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+    <linearGradient id="zCyan" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian Squircle Badge -->
+  <rect x="20" y="20" width="472" height="472" rx="112" fill="url(#zBg)" stroke="#2A3347" stroke-width="6"/>
+
+  <!-- Outer Ring 3 & Ring 2 Isolation Arcs -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#zCyan)" stroke-width="4" stroke-dasharray="140 24 72 24" opacity="0.72"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#zAmber)" stroke-width="3" stroke-dasharray="210 34" opacity="0.58"/>
+
+  <!-- Zenith Mountain / Apex Chevron -->
+  <path d="M 116 340 L 256 112 L 396 340 L 344 340 L 256 196 L 168 340 Z"
+        fill="#161B26" stroke="#2A3347" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Precision Interlocking Geometric Z -->
+  <path d="M 150 176 L 362 176 L 336 218 L 222 218 L 362 344 L 150 344 L 176 302 L 290 302 Z"
+        fill="url(#zAmber)"/>
+
+  <!-- Cyber Cyan Zenith Apex Star / Ring 0 Nucleus -->
+  <polygon points="256,82 272,118 308,134 272,150 256,186 240,150 204,134 240,118"
+           fill="url(#zCyan)"/>
+  <circle cx="256" cy="134" r="10" fill="#F8FAFC"/>
+</svg>

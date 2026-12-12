@@ -19,16 +19,16 @@ check:
 	./scripts/check-all.sh
 
 hw-status:
-	cargo run -p achrust-hw -- status
+	cargo run -p zenith-hw -- status
 
 run-installer:
-	cargo run -p achrust-installer
+	cargo run -p zenith-installer
 
 run-updater:
-	cargo run -p achrust-updater -- --gui
+	cargo run -p zenith-updater -- --gui
 
 run-control:
-	cargo run -p achrust-control
+	cargo run -p zenith-control
 
 iso:
 	./scripts/build-iso.sh

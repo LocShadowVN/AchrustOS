@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install ZenithOS
+Comment=Install ZenithOS (Arch + Hybrid Rust + Btrfs + KDE Plasma 6)
+Exec=/usr/bin/zenith-installer
+Icon=system-installer
+Terminal=false
+Categories=System;
+Keywords=install;os;btrfs;luks;

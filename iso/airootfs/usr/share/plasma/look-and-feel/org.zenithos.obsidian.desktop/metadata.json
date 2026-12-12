@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "maintainers@zenithos.org",
+                "Name": "ZenithOS Contributors"
+            }
+        ],
+        "Category": "Global Themes",
+        "Description": "ZenithOS Obsidian + Rust Amber & Cyber Cyan Global Theme for KDE Plasma 6",
+        "Id": "org.zenithos.obsidian.desktop",
+        "License": "GPL-3.0-only",
+        "Name": "Zenith Obsidian",
+        "Version": "0.1.0",
+        "Website": "https://github.com/LocShadowVN/ZenithOS"
+    },
+    "X-Plasma-APIVersion": "2"
+}

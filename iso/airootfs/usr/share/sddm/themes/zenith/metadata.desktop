@@ -1,0 +1,15 @@
+[SddmGreeterTheme]
+Name=Zenith Obsidian
+Description=ZenithOS Obsidian + Rust Amber & Cyber Cyan SDDM Theme for KDE Plasma 6
+Author=ZenithOS Contributors
+Copyright=(c) 2026 ZenithOS Contributors
+License=GPL-3.0-only
+Type=sddm-theme
+Version=0.1.0
+Website=https://github.com/LocShadowVN/ZenithOS
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Theme-Id=zenith
+Theme-API=2.0
+QtVersion=6

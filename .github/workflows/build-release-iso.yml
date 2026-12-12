@@ -1,10 +1,10 @@
-name: Build & Release — linux-achrust, Packages, Arch ISO & QEMU Smoke
+name: Build & Release — linux-zenith, Packages, Arch ISO & QEMU Smoke
 
 on:
   workflow_dispatch:
     inputs:
       build_kernel:
-        description: "Also compile linux-achrust kernel + achrust_guard.ko (longer run)"
+        description: "Also compile linux-zenith kernel + zenith_guard.ko (longer run)"
         required: false
         default: false
         type: boolean
@@ -42,23 +42,26 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: bpf-linker
-      - name: Build achrust-ebpf-lsm ELF into iso/airootfs/usr/lib/achrust/ebpf/
-        working-directory: kernel/userspace-isolation/achrust-ebpf-lsm
+      - name: Build zenith-ebpf-lsm ELF into iso/airootfs/usr/lib/zenith/ebpf/
+        working-directory: kernel/userspace-isolation/zenith-ebpf-lsm
         run: |
           cargo +nightly build --release --target=bpfel-unknown-none -Z build-std=core
-          install -Dm644 target/bpfel-unknown-none/release/achrust-ebpf-lsm \
-            ../../../iso/airootfs/usr/lib/achrust/ebpf/achrust-ebpf-lsm
+          install -Dm644 target/bpfel-unknown-none/release/zenith-ebpf-lsm \
+            ../../../iso/airootfs/usr/lib/zenith/ebpf/zenith-ebpf-lsm
 
-      - name: Build AchrustOS Rust release binaries, local repo & Live KDE ISO inside Arch container
+      - name: Build ZenithOS Rust release binaries, local repo & Live KDE ISO inside Arch container
         env:
           BUILD_KERNEL: ${{ inputs.build_kernel || startsWith(github.ref, 'refs/tags/v') }}
         run: |
           mkdir -p out pkg-out
           docker run --rm --privileged \
             -e BUILD_KERNEL="${BUILD_KERNEL}" \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
             -v "${PWD}:/workspace" \
             archlinux:latest \
             bash -euo pipefail -c '
+              trap '\''chown -R "${HOST_UID}:${HOST_GID}" /workspace'\'' EXIT
               # Pin fast geo-routed global Arch mirror at top of mirrorlist
               printf "Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch\n" | cat - /etc/pacman.d/mirrorlist > /tmp/mirrorlist.new
               mv /tmp/mirrorlist.new /etc/pacman.d/mirrorlist
@@ -68,39 +71,40 @@ jobs:
               pacman -Syu --noconfirm archiso base-devel btrfs-progs rust cargo git pkgconf \
                 libxkbcommon wayland libglvnd libxcb mesa fontconfig freetype2
 
-              # Build non-root builder user for makepkg
-              useradd -m builder
+              # Match host runner UID/GID so /workspace stays writable after Docker exits
+              groupadd -g "${HOST_GID}" builder 2>/dev/null || true
+              useradd -m -u "${HOST_UID}" -g "${HOST_GID}" builder 2>/dev/null || useradd -m builder
               chown -R builder:builder /workspace
 
-              echo "==> Building achrust-core-tools release binaries..."
+              echo "==> Building zenith-core-tools release binaries..."
               su - builder -c "cd /workspace && cargo build --workspace --release --locked"
 
-              echo "==> Staging AchrustOS binaries into iso/airootfs/usr/bin..."
+              echo "==> Staging ZenithOS binaries into iso/airootfs/usr/bin..."
               install -d /workspace/iso/airootfs/usr/bin
-              for bin in achrust-installer achrust-updater achrust-hwd achrust-control achrust-welcome scx-achrust achrust-ebpf-guard achrust-ublk; do
+              for bin in zenith-installer zenith-updater zenith-hwd zenith-control zenith-welcome scx-zenith zenith-ebpf-guard zenith-ublk; do
                 install -Dm755 "/workspace/target/release/${bin}" "/workspace/iso/airootfs/usr/bin/${bin}"
               done
 
-              echo "==> Building Arch packages (achrust-core-tools, achrust-kde-theme, achrust-mirrorlist, achrust-keyring)..."
-              su - builder -c "cd /workspace/packaging/achrust-core-tools && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
-              su - builder -c "cd /workspace/packaging/achrust-kde-theme && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
-              su - builder -c "cd /workspace/packaging/achrust-mirrorlist && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
-              su - builder -c "cd /workspace/packaging/achrust-keyring && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              echo "==> Building Arch packages (zenith-core-tools, zenith-kde-theme, zenith-mirrorlist, zenith-keyring)..."
+              su - builder -c "cd /workspace/packaging/zenith-core-tools && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/zenith-kde-theme && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/zenith-mirrorlist && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+              su - builder -c "cd /workspace/packaging/zenith-keyring && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
 
               if [[ "${BUILD_KERNEL}" == "true" ]]; then
                 echo "==> Installing Rust-for-Linux kernel build dependencies..."
                 pacman -S --noconfirm bc bindgen clang cpio libelf lld llvm pahole perl python rust-src xz
-                su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
+                su - builder -c "cd /workspace/kernel/linux-zenith && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/pkg-out/"
               fi
 
-              echo "==> Embedding [achrust-local] pacman repo into Live ISO (/opt/achrust-repo)..."
-              rm -rf /workspace/iso/airootfs/opt/achrust-repo
-              install -d /workspace/iso/airootfs/opt/achrust-repo
-              cp -f /workspace/pkg-out/*.pkg.tar.* /workspace/iso/airootfs/opt/achrust-repo/
-              repo-add /workspace/iso/airootfs/opt/achrust-repo/achrust-local.db.tar.gz \
-                /workspace/iso/airootfs/opt/achrust-repo/*.pkg.tar.*
+              echo "==> Embedding [zenith-local] pacman repo into Live ISO (/opt/zenith-repo)..."
+              rm -rf /workspace/iso/airootfs/opt/zenith-repo
+              install -d /workspace/iso/airootfs/opt/zenith-repo
+              cp -f /workspace/pkg-out/*.pkg.tar.* /workspace/iso/airootfs/opt/zenith-repo/
+              repo-add /workspace/iso/airootfs/opt/zenith-repo/zenith-local.db.tar.gz \
+                /workspace/iso/airootfs/opt/zenith-repo/*.pkg.tar.*
 
-              echo "==> Building bootable AchrustOS Live KDE Plasma 6 ISO via mkarchiso..."
+              echo "==> Building bootable ZenithOS Live KDE Plasma 6 ISO via mkarchiso..."
               rm -rf /workspace/work
               mkarchiso -v -w /workspace/work -o /workspace/out /workspace/iso
               cd /workspace/out
@@ -113,13 +117,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-          chmod +x scripts/smoke-test-qemu.sh
-          ./scripts/smoke-test-qemu.sh
+          bash scripts/smoke-test-qemu.sh
+
+      - name: Upload QEMU debug logs on smoke test failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zenithos-qemu-debug-logs
+          path: |
+            /tmp/zenith-qemu-smoke.log
+            /tmp/zenith-qemu-stderr.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload ISO, SHA256SUMS & Arch Packages
         uses: actions/upload-artifact@v4
         with:
-          name: achrustos-iso-and-packages
+          name: zenithos-iso-and-packages
           path: |
             out/*.iso
             out/SHA256SUMS

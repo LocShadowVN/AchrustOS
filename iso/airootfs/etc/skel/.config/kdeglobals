@@ -1,6 +1,6 @@
 [General]
 AccentColor=232,93,42
-ColorScheme=AchrustObsidian
+ColorScheme=ZenithObsidian
 TerminalApplication=alacritty
 TerminalService=Alacritty.desktop
 font=Inter,10,-1,5,400,0,0,0,0,0
@@ -13,6 +13,6 @@ toolBarFont=Inter,10,-1,5,400,0,0,0,0,0
 Theme=breeze-dark
 
 [KDE]
-LookAndFeelPackage=org.achrustos.obsidian.desktop
+LookAndFeelPackage=org.zenithos.obsidian.desktop
 SingleClick=false
 widgetStyle=kvantum-dark

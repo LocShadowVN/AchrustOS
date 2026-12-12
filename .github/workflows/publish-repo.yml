@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       build_kernel:
-        description: "Also compile & publish linux-achrust kernel into online repo"
+        description: "Also compile & publish linux-zenith kernel into online repo"
         required: false
         default: false
         type: boolean
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   build-repo:
-    name: Build Arch Packages & Generate [achrust] Pacman DB
+    name: Build Arch Packages & Generate [zenith] Pacman DB
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -37,22 +37,25 @@ jobs:
           tool: bpf-linker
 
       - name: Compile Aya eBPF LSM ELF (bpfel-unknown-none)
-        working-directory: kernel/userspace-isolation/achrust-ebpf-lsm
+        working-directory: kernel/userspace-isolation/zenith-ebpf-lsm
         run: |
           cargo +nightly build --release --target=bpfel-unknown-none -Z build-std=core
-          install -Dm644 target/bpfel-unknown-none/release/achrust-ebpf-lsm \
-            ../../../iso/airootfs/usr/lib/achrust/ebpf/achrust-ebpf-lsm
+          install -Dm644 target/bpfel-unknown-none/release/zenith-ebpf-lsm \
+            ../../../iso/airootfs/usr/lib/zenith/ebpf/zenith-ebpf-lsm
 
-      - name: Build Arch packages & [achrust] Pacman repository DB
+      - name: Build Arch packages & [zenith] Pacman repository DB
         env:
           BUILD_KERNEL: ${{ inputs.build_kernel || startsWith(github.ref, 'refs/tags/v') }}
         run: |
           mkdir -p site/repo/x86_64
           docker run --rm \
             -e BUILD_KERNEL="${BUILD_KERNEL}" \
+            -e HOST_UID="$(id -u)" \
+            -e HOST_GID="$(id -g)" \
             -v "${PWD}:/workspace" \
             archlinux:latest \
             bash -euo pipefail -c '
+              trap '\''chown -R "${HOST_UID}:${HOST_GID}" /workspace'\'' EXIT
               printf "Server = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch\n" | cat - /etc/pacman.d/mirrorlist > /tmp/mirrorlist.new
               mv /tmp/mirrorlist.new /etc/pacman.d/mirrorlist
               pacman-key --init
@@ -60,27 +63,28 @@ jobs:
               pacman -Syu --noconfirm base-devel btrfs-progs rust cargo git pkgconf \
                 libxkbcommon wayland libglvnd libxcb mesa fontconfig freetype2
 
-              useradd -m builder
+              groupadd -g "${HOST_GID}" builder 2>/dev/null || true
+              useradd -m -u "${HOST_UID}" -g "${HOST_GID}" builder 2>/dev/null || useradd -m builder
               chown -R builder:builder /workspace
 
               su - builder -c "cd /workspace && cargo build --workspace --release --locked"
-              su - builder -c "cd /workspace/packaging/achrust-core-tools && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
-              su - builder -c "cd /workspace/packaging/achrust-kde-theme && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
-              su - builder -c "cd /workspace/packaging/achrust-mirrorlist && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
-              su - builder -c "cd /workspace/packaging/achrust-keyring && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/zenith-core-tools && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/zenith-kde-theme && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/zenith-mirrorlist && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+              su - builder -c "cd /workspace/packaging/zenith-keyring && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
 
               if [[ "${BUILD_KERNEL}" == "true" ]]; then
                 pacman -S --noconfirm bc bindgen clang cpio libelf lld llvm pahole perl python rust-src xz
-                su - builder -c "cd /workspace/kernel/linux-achrust && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
+                su - builder -c "cd /workspace/kernel/linux-zenith && makepkg -f -d --noconfirm && cp -f *.pkg.tar.* /workspace/site/repo/x86_64/"
               fi
 
-              repo-add /workspace/site/repo/x86_64/achrust.db.tar.gz /workspace/site/repo/x86_64/*.pkg.tar.*
+              repo-add /workspace/site/repo/x86_64/zenith.db.tar.gz /workspace/site/repo/x86_64/*.pkg.tar.*
               cat > /workspace/site/index.html <<EOF
-              <!doctype html><meta charset="utf-8"><title>AchrustOS Pacman Repository</title>
+              <!doctype html><meta charset="utf-8"><title>ZenithOS Pacman Repository</title>
               <body style="background:#0F1117;color:#F1F5F9;font-family:sans-serif;padding:2rem">
-              <h1 style="color:#E85D2A">AchrustOS Official Pacman Repository</h1>
+              <h1 style="color:#E85D2A">ZenithOS Official Pacman Repository</h1>
               <p>Add to <code>/etc/pacman.conf</code>:</p>
-              <pre>[achrust]\nSigLevel = Optional TrustAll\nInclude = /etc/pacman.d/achrust-mirrorlist</pre>
+              <pre>[zenith]\nSigLevel = Optional TrustAll\nInclude = /etc/pacman.d/zenith-mirrorlist</pre>
               </body>
               EOF
             '
